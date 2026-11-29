@@ -14,6 +14,12 @@
 //! [`MAX_CONFIGURATIONS`] distinct sets. Each set gets its own focus
 //! graph, initial focus, reachability, trap and overlap checks. This is
 //! conservative: combinations the app never reaches are still checked.
+//! Only keys that condition a button (or one of its ancestors) take part:
+//! a key that shows or hides no button cannot change a focus graph, so it
+//! is held at its initial value ([`Presence::pin`]). Whether two nodes can
+//! be present together is answered per key ([`Presence::co_present`]),
+//! not from the enumerated configurations, so holding a key never hides
+//! a pair from the contrast checks.
 //! The runtime finds a configuration's focus graph by its set of present
 //! buttons.
 //!
@@ -184,6 +190,32 @@ impl Presence {
         if !reps.is_empty() {
             self.keys[k].reps = reps;
         }
+    }
+
+    /// Hold key `k` at its representative `rep`: the key then contributes
+    /// one value to every enumerated combination.
+    pub fn pin(&mut self, k: usize, rep: usize) {
+        let kept = self.keys[k].reps[rep].clone();
+        self.keys[k].reps = vec![kept];
+    }
+
+    /// Whether nodes `a` and `b` can be present at the same time. Presence
+    /// is a conjunction of per-key conditions and the keys vary
+    /// independently, so this holds exactly when every key has a
+    /// representative that satisfies both nodes' conditions on it.
+    pub fn co_present(&self, a: usize, b: usize) -> bool {
+        (0..self.keys.len()).all(|k| {
+            let conds: Vec<&Cond> = self.node_conditions[a]
+                .iter()
+                .chain(&self.node_conditions[b])
+                .filter(|c| c.key == k)
+                .collect();
+            conds.is_empty()
+                || self.keys[k]
+                    .reps
+                    .iter()
+                    .any(|r| conds.iter().all(|c| c.holds(r)))
+        })
     }
 
     /// Number of value combinations, or `None` past [`MAX_SIGNATURES`].
