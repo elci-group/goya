@@ -11,3 +11,18 @@ evidence/**/execution/
 
 # Large installer archives (e.g. Xcode .xip) must never be committed.
 *.xip
+
+# Local build cache and session worktree pointers (never published)
+/.build/
+/.claude/
+
+# Default CLI output directories (emperor `goya-out/`, goya-resolve / aragon `dist/`)
+/goya-out/
+/crates/*/dist/
+
+# Electron fixture build trees; app-dist/ (the extractor's input) stays tracked
+/fixtures/disparates/*/node_modules/
+/fixtures/disparates/*/dist/
+
+# Other agents' session plans (never published)
+/.zcode/
