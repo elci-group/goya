@@ -440,7 +440,34 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
         slots = (0..actionable.len() as u32).map(|i| vec![i]).collect();
         slot_of = (0..actionable.len() as u32).collect();
     }
-    if !stacked && presence.signature_count().is_none() {
+    let state = live::state_keys(&parsed);
+    let initial_value = |key: &str| {
+        state
+            .iter()
+            .find(|k| k.key == key)
+            .map_or(InteractionValue::Bool(false), |k| k.initial.clone())
+    };
+    // Configurations differ only in which buttons are present, so keys that
+    // condition no button are held at their initial value while
+    // enumerating. `presence` itself keeps every key for the runtime tables
+    // and for co-presence.
+    let focus_presence = {
+        let mut p = presence.clone();
+        let mut relevant = vec![false; p.keys.len()];
+        for a in &actionable {
+            for c in &p.node_conditions[a.node] {
+                relevant[c.key] = true;
+            }
+        }
+        let initial = p.signature_of(|key| initial_value(key));
+        for (k, &r) in relevant.iter().enumerate() {
+            if !r {
+                p.pin(k, initial[k]);
+            }
+        }
+        p
+    };
+    if !stacked && focus_presence.signature_count().is_none() {
         diags.push(Diagnostic::new(
             Code::TooManyConfigurations,
             format!(
@@ -451,16 +478,10 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
         diags.extend(slot_notes);
         return Err(diags);
     }
-    let state = live::state_keys(&parsed);
-    let initial_signature = presence.signature_of(|key| {
-        state
-            .iter()
-            .find(|k| k.key == key)
-            .map_or(InteractionValue::Bool(false), |k| k.initial.clone())
-    });
+    let initial_signature = focus_presence.signature_of(|key| initial_value(key));
     let node_count = cells.len();
     let presence_of = |sig: &live::Signature| -> Vec<bool> {
-        (0..node_count).map(|i| presence.present(i, sig)).collect()
+        (0..node_count).map(|i| focus_presence.present(i, sig)).collect()
     };
     // Distinct sets of present nodes, in first-seen order.
     let mut distinct: Vec<(Vec<bool>, String)> = Vec::new();
@@ -474,7 +495,7 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
             "every reachable state".into(),
         ));
     }
-    presence.for_each_signature(|sig| {
+    focus_presence.for_each_signature(|sig| {
         if stacked {
             return;
         }
@@ -488,7 +509,7 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
                 return;
             }
             index.insert(nodes.clone(), distinct.len());
-            distinct.push((nodes, presence.describe(sig)));
+            distinct.push((nodes, focus_presence.describe(sig)));
         }
     });
     if overflow {
@@ -696,13 +717,9 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
     }
     let actionable_nodes: Vec<usize> = actionable.iter().map(|a| a.node).collect();
     // With stacked slots only the initial configuration is materialised,
-    // so treat every pair as possibly co-present (conservative).
-    let co_present = |a: usize, b: usize| {
-        stacked
-            || configurations
-                .iter()
-                .any(|c| c.present_nodes[a] && c.present_nodes[b])
-    };
+    // so treat every pair as possibly co-present (conservative). Otherwise
+    // ask the full presence: configurations hold button-free keys fixed.
+    let co_present = |a: usize, b: usize| stacked || presence.co_present(a, b);
     let (motion, motion_diags) = crate::motion::analyse(
         &cells,
         &parents,
@@ -1040,6 +1057,82 @@ mod tests {
         assert!(
             d.iter()
                 .any(|d| d.code == Code::FocusUnreachable && d.message.contains("next")),
+            "{d:?}"
+        );
+    }
+
+    #[test]
+    fn keys_that_hide_no_button_do_not_multiply_configurations() {
+        // A text-only banner on its own key cannot change any focus graph.
+        let src = SCREENS
+            .replace(
+                r#"  @state { screen: int = 0 session; }"#,
+                r#"  @state { screen: int = 0 session; banner: bool = false session; }"#,
+            )
+            .replace(
+                r#"    @cell viewer {"#,
+                r#"    @cell banner { id: "banner"; position_p: (0.1, 0.8, 0); extent_p: (0.8, 0.1, 0); present-when: state.banner is true; text: "Saved"; text-size-p: 0.5; }
+    @cell viewer {"#,
+            );
+        let o = admit(&src).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(o.configurations.len(), 3, "the banner key is held");
+        // The runtime still shows and hides the banner by its condition.
+        assert!(o.presence.keys.iter().any(|k| k.key == "banner"));
+        let js = crate::emit::app_js(&o);
+        assert!(js.contains(r#"["banner","is",true]"#), "{js}");
+    }
+
+    #[test]
+    fn button_free_keys_do_not_count_toward_the_combination_limit() {
+        // 2^21 combinations: past the limit, but no key hides a button.
+        let n = 21;
+        let state: Vec<String> = (0..n).map(|i| format!("k{i}: bool = false session;")).collect();
+        let cells: Vec<String> = (0..n)
+            .map(|i| {
+                format!(
+                    r#"    @cell c{i} {{ id: "c{i}"; position_p: (0.{:02}, 0.6, 0); extent_p: (0.04, 0.04, 0); present-when: state.k{i} is true; text: "{i}"; text-size-p: 0.5; }}"#,
+                    i * 4 + 1
+                )
+            })
+            .collect();
+        let src = format!(
+            "@ontology app {{\n  @cell root {{ id: \"root\";\n    @button go {{ id: \"go\"; position_p: (0.1, 0.1, 0); extent_p: (0.2, 0.2, 0); text: \"Go\"; }}\n{}\n  }}\n  @state {{ {} }}\n}}",
+            cells.join("\n"),
+            state.join(" ")
+        );
+        let o = admit(&src).unwrap_or_else(|d| panic!("{d:?}"));
+        assert_eq!(o.configurations.len(), 1);
+        // The same keys on buttons still combine past the limit.
+        let buttons = src.replace("@cell c", "@button b");
+        assert!(codes(admit(&buttons)).contains(&Code::TooManyConfigurations.number()));
+    }
+
+    #[test]
+    fn a_held_key_still_takes_part_in_the_contrast_checks() {
+        // The note's key hides no button, so it is held at its initial
+        // value (false) while configurations are enumerated; the note can
+        // still be shown, so its text on the sky is refused.
+        let src = AMBIENT
+            .replace(
+                r#"@cell root { id: "root"; fill: #f4f1ea; fill-to: #e9eef1; fill-period-s: 45;"#,
+                r#"@cell root { id: "root"; fill: #f4f1ea; sky: local;"#,
+            )
+            .replace(
+                r#"@cell title { id: "title"; position_p: (0.05, 0.05, 0); extent_p: (0.6, 0.1, 0);"#,
+                r#"@cell title { id: "title"; position_p: (0.05, 0.05, 0); extent_p: (0.6, 0.1, 0); fill: #fffaf0;"#,
+            )
+            .replace(
+                r#"    @cell stage {"#,
+                r#"    @cell note { id: "note"; position_p: (0.05, 0.3, 0); extent_p: (0.6, 0.1, 0); present-when: state.banner is true; text: "Note"; text-size-p: 0.6; }
+    @cell stage {"#,
+            )
+            .replace("\n}", "\n  @state { banner: bool = false session; }\n}");
+        let Err(d) = admit(&src) else {
+            panic!("text that can show on the sky must be refused")
+        };
+        assert!(
+            d.iter().any(|d| d.code == Code::TextContrast
+                && d.message.contains("note would sit on the live sky root")),
             "{d:?}"
         );
     }

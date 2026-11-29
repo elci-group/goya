@@ -184,6 +184,11 @@ is GSSH/3 plus the following. Every older profile refuses all of it
 * **Presence configurations.** Each condition key is partitioned by
   representative values, so `is` and `at-least` are treated exactly.
   * Every combination of representatives is enumerated, up to 10^6.
+    Only keys that condition a button (or an ancestor of one) are
+    enumerated. A key that shows or hides no button cannot change a focus
+    graph, so it is held at its initial value and does not count toward the
+    limit. The runtime still evaluates its conditions, and the contrast
+    checks ask per key whether two nodes can be present together.
   * Combinations are then de-duplicated by the set of present nodes, up to
     1024 distinct sets (`GY-AR-642`).
   * Each distinct set gets its own focus graph, reachability check, trap

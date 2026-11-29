@@ -320,7 +320,10 @@
   });
   then(750, function () {
     var video=el("channel.preview.1").querySelector("video");
-    check("paired native channel enables muted tuner preview", !!video && video.muted, true);
+    /* Earlier keypresses armed sound (television.js: the first user
+       gesture arms it), so the focused preview plays unmuted. */
+    check("paired native channel plays tuner preview with sound after a keypress", !!video && video.muted === false, true);
+    check("preview status reports sound", S().tv_preview_status.indexOf("with sound") >= 0, true);
     check("paired preview uses native TV identity", video && video.querySelector("source").getAttribute("src"), "tv://fixture1");
     press(13);
   });
