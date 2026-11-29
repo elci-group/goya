@@ -551,21 +551,6 @@ pub fn negotiate(
                     direct_tuning_runtime,
                 )
             }
-            crate::direct_tuning_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .direct_tuning
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::direct_tuning_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::DirectTuning)?;
-                Artifact::DirectTuning(
-                    ir.lower_checked(host.direct_tuning_target, host.direct_tuning_runtime)
-                        .map_err(NegotiationError::DirectTuning)?,
-                )
-            }
             crate::csv_caprichio::CONTRACT => {
                 checked_arm!(
                     request,
