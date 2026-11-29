@@ -561,7 +561,10 @@ mod tests {
         assert!(preview
             .swift
             .contains("Text(verbatim: \"Hi\").accessibilityLabel(Text(verbatim: \"Greeting\"))"));
-        assert_eq!(&preview.swift[preview.swift_range.start..preview.swift_range.end], "Text(verbatim: \"Hi\")");
+        assert_eq!(
+            &preview.swift[preview.swift_range.start..preview.swift_range.end],
+            "Text(verbatim: \"Hi\")"
+        );
     }
 
     #[test]

@@ -14,13 +14,13 @@
 use goya_lang::intents::{validate_intent_decl, IntentDiagnostic, UTTERANCE_GRAMMAR_V0};
 use goya_lang::IntentDecl;
 
+pub mod alexa;
 pub mod fireos;
 pub mod resolve;
 pub mod runtime;
-pub mod alexa;
 pub use alexa::{
-    emit_alexa_interaction_model, AlexaIntent, AlexaInteractionModel, AlexaSlot,
-    CertificationInfo, ALEXA_IM_CONTRACT,
+    emit_alexa_interaction_model, AlexaIntent, AlexaInteractionModel, AlexaSlot, CertificationInfo,
+    ALEXA_IM_CONTRACT,
 };
 pub use fireos::{
     emit_fire_os_plan, transport_actions, FireOsIntent, FireOsPlan, IntentLowering, LaunchSupport,

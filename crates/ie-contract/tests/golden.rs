@@ -45,7 +45,10 @@ fn load_golden(name: &str, text: &str) -> GoldenFixture {
     GoldenFixture {
         name: name.into(),
         op,
-        inputs: vec![GoldenFixture::tensor(&a, &a_dims), GoldenFixture::tensor(&b, &b_dims)],
+        inputs: vec![
+            GoldenFixture::tensor(&a, &a_dims),
+            GoldenFixture::tensor(&b, &b_dims),
+        ],
         expected,
         expected_shape: expected_dims,
     }
@@ -54,9 +57,18 @@ fn load_golden(name: &str, text: &str) -> GoldenFixture {
 /// All golden fixture files, in fixed order (no directory iteration —
 /// deterministic by construction).
 const GOLDENS: &[(&str, &str)] = &[
-    ("golden_t01_matmul", include_str!("../fixtures/golden_t01_matmul.golden")),
-    ("golden_t01_add", include_str!("../fixtures/golden_t01_add.golden")),
-    ("golden_t01_matmul_3x2", include_str!("../fixtures/golden_t01_matmul_3x2.golden")),
+    (
+        "golden_t01_matmul",
+        include_str!("../fixtures/golden_t01_matmul.golden"),
+    ),
+    (
+        "golden_t01_add",
+        include_str!("../fixtures/golden_t01_add.golden"),
+    ),
+    (
+        "golden_t01_matmul_3x2",
+        include_str!("../fixtures/golden_t01_matmul_3x2.golden"),
+    ),
 ];
 
 /// T01-golden — every golden fixture file evaluates to its frozen expected
@@ -71,8 +83,13 @@ fn t01_all_golden_fixtures_exact_and_within_tolerance() {
         // Stronger than the frozen contract: exact equality (deterministic
         // oracle over exactly-representable fixture values).
         assert_eq!(&actual, &fixture.expected, "fixture {name}: exact mismatch");
-        assert_eq!(actual.len(), fixture.expected_shape.iter().product::<u64>() as usize);
-        fixture.check(&actual).unwrap_or_else(|e| panic!("fixture {name}: {e}"));
+        assert_eq!(
+            actual.len(),
+            fixture.expected_shape.iter().product::<u64>() as usize
+        );
+        fixture
+            .check(&actual)
+            .unwrap_or_else(|e| panic!("fixture {name}: {e}"));
     }
 }
 
@@ -102,7 +119,7 @@ fn ie_x01_int8_tensor_byte_exact_roundtrip() {
     let desc = TensorDesc {
         dtype: DType::I8,
         dims: vec![2, 4],
-        quant_scale: Some(0.0625),     // exact in f32
+        quant_scale: Some(0.0625), // exact in f32
         quant_zero_point: Some(-3),
     };
     let data: Vec<u8> = vec![0, 1, 127, 128, 255, 129, 42, 7]; // raw i8 bit patterns

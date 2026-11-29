@@ -303,19 +303,30 @@ fn compile_scene(
     }
 
     // Live constructs that need Goya platform services Aragon lacks.
-    if let Some(decl) = handoff.state().iter().find(|d| d.lifetime == StateLifetime::Host) {
-        return Err(refuse(Origin::State(decl.key.clone()), "host state (no Android platform services yet)"));
+    if let Some(decl) = handoff
+        .state()
+        .iter()
+        .find(|d| d.lifetime == StateLifetime::Host)
+    {
+        return Err(refuse(
+            Origin::State(decl.key.clone()),
+            "host state (no Android platform services yet)",
+        ));
     }
     if let Some(entry) = handoff.parsed().entries.iter().find(|e| e.kind == "link") {
         return Err(AndroidSceneError {
-            reason: AndroidSceneReason::Unsupported("@link (goya.lanlink/0 is not lowered to Android yet)"),
+            reason: AndroidSceneReason::Unsupported(
+                "@link (goya.lanlink/0 is not lowered to Android yet)",
+            ),
             origin: None,
             range: entry.range,
         });
     }
     if let Some(entry) = handoff.parsed().entries.iter().find(|e| e.kind == "apps") {
         return Err(AndroidSceneError {
-            reason: AndroidSceneReason::Unsupported("@apps (application launching is not lowered to Android yet)"),
+            reason: AndroidSceneReason::Unsupported(
+                "@apps (application launching is not lowered to Android yet)",
+            ),
             origin: None,
             range: entry.range,
         });
@@ -327,14 +338,22 @@ fn compile_scene(
         .find(|e| e.kind == "property" && e.name.replace('-', "_") == "remote_colour")
     {
         return Err(AndroidSceneError {
-            reason: AndroidSceneReason::Unsupported("remote-colour (colour keys are not lowered to Android yet)"),
+            reason: AndroidSceneReason::Unsupported(
+                "remote-colour (colour keys are not lowered to Android yet)",
+            ),
             origin: None,
             range: entry.range,
         });
     }
     for (property, reason) in [
-        ("colour_group", "colour-group (colour-key focus groups are not lowered to Android yet)"),
-        ("sky", "sky (the live sky background is not lowered to Android yet)"),
+        (
+            "colour_group",
+            "colour-group (colour-key focus groups are not lowered to Android yet)",
+        ),
+        (
+            "sky",
+            "sky (the live sky background is not lowered to Android yet)",
+        ),
     ] {
         if let Some(entry) = handoff
             .parsed()
@@ -350,12 +369,23 @@ fn compile_scene(
         }
     }
     for plan in &plans {
-        let property = |name: &str| Origin::Property { element: plan.id.to_owned(), property: name.to_owned() };
+        let property = |name: &str| Origin::Property {
+            element: plan.id.to_owned(),
+            property: name.to_owned(),
+        };
         if plan.cell.image_from.is_some() {
-            return Err(refuse(property("image_from"), "image-from (no Android platform services yet)"));
+            return Err(refuse(
+                property("image_from"),
+                "image-from (no Android platform services yet)",
+            ));
         }
-        if plan.cell.draw.is_some() && (plan.cell.text.is_some() || plan.cell.kind != CellKind::Cell) {
-            return Err(refuse(Origin::Element(plan.id.to_owned()), "a @draw on a button, an input or a cell with text"));
+        if plan.cell.draw.is_some()
+            && (plan.cell.text.is_some() || plan.cell.kind != CellKind::Cell)
+        {
+            return Err(refuse(
+                Origin::Element(plan.id.to_owned()),
+                "a @draw on a button, an input or a cell with text",
+            ));
         }
     }
     let mut warnings = Vec::new();
@@ -363,14 +393,29 @@ fn compile_scene(
         .state()
         .iter()
         .filter(|d| d.lifetime == StateLifetime::Durable)
-        .map(|d| (d.key.clone(), match d.value_type { InteractionType::Int => "int", InteractionType::Text => "text", InteractionType::Bool => "bool" }))
+        .map(|d| {
+            (
+                d.key.clone(),
+                match d.value_type {
+                    InteractionType::Int => "int",
+                    InteractionType::Text => "text",
+                    InteractionType::Bool => "bool",
+                },
+            )
+        })
         .collect();
     if let Some((key, _)) = durable.first() {
         if tv {
-            return Err(refuse(Origin::State(key.clone()), "durable state on Android TV (no android_tv persistence key; decision D11 (d))"));
+            return Err(refuse(
+                Origin::State(key.clone()),
+                "durable state on Android TV (no android_tv persistence key; decision D11 (d))",
+            ));
         }
         if scene.interactions.is_empty() {
-            return Err(refuse(Origin::State(key.clone()), "durable state in a scene without interactions"));
+            return Err(refuse(
+                Origin::State(key.clone()),
+                "durable state in a scene without interactions",
+            ));
         }
         use goya_caprichios::state_persistence::{resolve, Declaration, Platform};
         let declaration = handoff
@@ -378,7 +423,9 @@ fn compile_scene(
             .declarations
             .persistence_cache_targets
             .as_ref()
-            .map(|targets| Declaration { cache_targets: targets.clone() });
+            .map(|targets| Declaration {
+                cache_targets: targets.clone(),
+            });
         match resolve(declaration.as_ref(), Platform::Android) {
             Ok(r) if r.adapter == ANDROID_LOCAL_STORE => {
                 if r.defaulted {
@@ -386,16 +433,30 @@ fn compile_scene(
                 }
             }
             _ => {
-                let range = handoff.parsed().entries.iter().find(|e| e.kind == "persistence").map_or(whole, |e| e.range);
+                let range = handoff
+                    .parsed()
+                    .entries
+                    .iter()
+                    .find(|e| e.kind == "persistence")
+                    .map_or(whole, |e| e.range);
                 return Err(AndroidSceneError {
-                    reason: AndroidSceneReason::Unsupported("a durable store other than android.preferences.v1"),
+                    reason: AndroidSceneReason::Unsupported(
+                        "a durable store other than android.preferences.v1",
+                    ),
                     origin: None,
                     range,
                 });
             }
         }
     }
-    let graphics = match handoff.parsed().declarations.graphics.iter().map(|g| goya_scene_graphics::compile(&scene.name, g).map_err(|why| (g, why))).collect::<Result<Vec<_>, _>>() {
+    let graphics = match handoff
+        .parsed()
+        .declarations
+        .graphics
+        .iter()
+        .map(|g| goya_scene_graphics::compile(&scene.name, g).map_err(|why| (g, why)))
+        .collect::<Result<Vec<_>, _>>()
+    {
         Ok(g) => g,
         Err((g, why)) => {
             return Err(AndroidSceneError {
@@ -408,10 +469,19 @@ fn compile_scene(
     let durable_actions = scene
         .interactions
         .iter()
-        .filter(|i| i.state_writes.iter().any(|k| durable.iter().any(|(d, _)| *d == k.name)))
+        .filter(|i| {
+            i.state_writes
+                .iter()
+                .any(|k| durable.iter().any(|(d, _)| *d == k.name))
+        })
         .filter_map(|i| i.authored_id.clone())
         .collect();
-    let live_info = Live { live, durable, graphics, durable_actions };
+    let live_info = Live {
+        live,
+        durable,
+        graphics,
+        durable_actions,
+    };
 
     let mut snapshot_bytes = 8usize;
     for decl in handoff.state() {
@@ -472,7 +542,11 @@ fn compile_scene(
         for g in &live_info.graphics {
             let radices: Vec<String> = g.dims.iter().map(|d| d.1.len().to_string()).collect();
             let b64 = crate::android_live::base64(&g.bytes);
-            let chunks: Vec<String> = b64.as_bytes().chunks(16000).map(|c| format!("\"{}\"", String::from_utf8_lossy(c))).collect();
+            let chunks: Vec<String> = b64
+                .as_bytes()
+                .chunks(16000)
+                .map(|c| format!("\"{}\"", String::from_utf8_lossy(c)))
+                .collect();
             data.push_str(&format!(
                 "    val {}: GoyaGvi by lazy {{ GoyaGvi.open(GoyaGvi.base64({}), \"{}\", intArrayOf({})) }}\n",
                 graphic_ident(&g.name),
@@ -482,7 +556,10 @@ fn compile_scene(
             ));
         }
         data.push_str("}\n");
-        files.push(KotlinFile { name: "GoyaGraphics.kt".to_owned(), text: data });
+        files.push(KotlinFile {
+            name: "GoyaGraphics.kt".to_owned(),
+            text: data,
+        });
     }
     if !scene.interactions.is_empty() {
         let runtime = crate::android_d1_runtime::emit_for_parsed(handoff.parsed(), "GoyaD1Runtime")
@@ -885,15 +962,36 @@ fn emit_view(
         let mut first = true;
         for plan in plans {
             if let Some(key) = &plan.cell.text_from {
-                let ty = handoff.state().iter().find(|d| &d.key == key).map_or("text", |d| match d.value_type { InteractionType::Int => "int", InteractionType::Text => "text", InteractionType::Bool => "bool" });
-                if !first { w.code(", "); }
+                let ty = handoff
+                    .state()
+                    .iter()
+                    .find(|d| &d.key == key)
+                    .map_or("text", |d| match d.value_type {
+                        InteractionType::Int => "int",
+                        InteractionType::Text => "text",
+                        InteractionType::Bool => "bool",
+                    });
+                if !first {
+                    w.code(", ");
+                }
                 first = false;
-                w.code("arrayOf(").string(key).code(", ").string(&goya_lang::display_binding::context(plan.cell.text.as_deref(), key)).code(", ").string(ty).code(")");
+                w.code("arrayOf(")
+                    .string(key)
+                    .code(", ")
+                    .string(&goya_lang::display_binding::context(
+                        plan.cell.text.as_deref(),
+                        key,
+                    ))
+                    .code(", ")
+                    .string(ty)
+                    .code(")");
             }
         }
         w.code(")\n    private val DURABLE_ACTIONS: Set<String> = setOf(");
         for (k, a) in live.durable_actions.iter().enumerate() {
-            if k > 0 { w.code(", "); }
+            if k > 0 {
+                w.code(", ");
+            }
             w.string(a);
         }
         w.code(")\n");
@@ -902,8 +1000,12 @@ fn emit_view(
         } else {
             w.code("    private fun load() {\n        cur = mapOf(");
             for (k, decl) in handoff.state().iter().enumerate() {
-                if k > 0 { w.code(", "); }
-                w.string(&decl.key).code(" to ").generated(&kotlin_literal(&decl.initial));
+                if k > 0 {
+                    w.code(", ");
+                }
+                w.string(&decl.key)
+                    .code(" to ")
+                    .generated(&kotlin_literal(&decl.initial));
             }
             w.code(")\n    }\n");
         }
@@ -955,26 +1057,55 @@ fn emit_view(
             CellKind::Cell if lively && cell.draw.is_some() => {
                 let draw = cell.draw.as_ref().unwrap_or_else(|| unreachable!());
                 if let Some(g) = live.graphics.iter().find(|g| g.name == draw.graphic) {
-                    let steps: Vec<String> = g.dims.iter().map(|d| d.2.unwrap_or(0).to_string()).collect();
-                    w.code("        val g = graphic(").int(index).code(", { GoyaGraphics.")
-                        .generated(&graphic_ident(&g.name)).code(" }, intArrayOf(").generated(&steps.join(", ")).code("))\n");
-                    w.code("        cell.setContent(g)\n        draws[").int(index).code("] = GoyaDraw(g, arrayOf(");
+                    let steps: Vec<String> = g
+                        .dims
+                        .iter()
+                        .map(|d| d.2.unwrap_or(0).to_string())
+                        .collect();
+                    w.code("        val g = graphic(")
+                        .int(index)
+                        .code(", { GoyaGraphics.")
+                        .generated(&graphic_ident(&g.name))
+                        .code(" }, intArrayOf(")
+                        .generated(&steps.join(", "))
+                        .code("))\n");
+                    w.code("        cell.setContent(g)\n        draws[")
+                        .int(index)
+                        .code("] = GoyaDraw(g, arrayOf(");
                     for (k, (dim, labels, _)) in g.dims.iter().enumerate() {
-                        if k > 0 { w.code(", "); }
+                        if k > 0 {
+                            w.code(", ");
+                        }
                         w.code("arrayOf(");
-                        let rules: Vec<String> = draw.rules.iter().filter(|r| &r.dimension == dim).map(|r| {
-                            let v = labels.iter().position(|l| *l == r.value).unwrap_or(0);
-                            format!("GoyaRule({}, {v})", r.when.as_ref().map_or("null".to_owned(), cond_kotlin))
-                        }).collect();
+                        let rules: Vec<String> = draw
+                            .rules
+                            .iter()
+                            .filter(|r| &r.dimension == dim)
+                            .map(|r| {
+                                let v = labels.iter().position(|l| *l == r.value).unwrap_or(0);
+                                format!(
+                                    "GoyaRule({}, {v})",
+                                    r.when.as_ref().map_or("null".to_owned(), cond_kotlin)
+                                )
+                            })
+                            .collect();
                         w.generated(&rules.join(", ")).code(")");
                     }
                     w.code("))\n");
                 }
             }
             CellKind::Cell if text_from.is_some() => {
-                w.code("        val v = label(\"\")\n        cell.setContent(v)\n        liveViews[").int(index).code("] = v\n        liveText[").int(index).code("] = arrayOf(");
+                w.code(
+                    "        val v = label(\"\")\n        cell.setContent(v)\n        liveViews[",
+                )
+                .int(index)
+                .code("] = v\n        liveText[")
+                .int(index)
+                .code("] = arrayOf(");
                 write_text(&mut w);
-                w.code(", ").string(text_from.map_or("", |k| k.as_str())).code(")\n");
+                w.code(", ")
+                    .string(text_from.map_or("", |k| k.as_str()))
+                    .code(")\n");
             }
             CellKind::Button if lively => {
                 w.code("        val b = button(");
@@ -1002,12 +1133,20 @@ fn emit_view(
                     w.code("        b.setBackgroundColor(0)\n        b.stateListAnimator = null\n");
                 }
                 if let Some(key) = text_from {
-                    w.code("        liveViews[").int(index).code("] = b\n        liveText[").int(index).code("] = arrayOf(");
+                    w.code("        liveViews[")
+                        .int(index)
+                        .code("] = b\n        liveText[")
+                        .int(index)
+                        .code("] = arrayOf(");
                     write_text(&mut w);
                     w.code(", ").string(key).code(")\n");
                 }
                 if let Some(d) = cell.remote_digit {
-                    w.code("        digits[").int(index).code("] = Pair(").int(d as usize).code(", b)\n");
+                    w.code("        digits[")
+                        .int(index)
+                        .code("] = Pair(")
+                        .int(d as usize)
+                        .code(", b)\n");
                 }
             }
             CellKind::Cell => {
@@ -1103,17 +1242,47 @@ fn emit_view(
         }
         if lively {
             if let Some(c) = &cell.present_when {
-                w.code("        cond[").int(index).code("] = ").generated(&cond_kotlin(c)).code("\n");
+                w.code("        cond[")
+                    .int(index)
+                    .code("] = ")
+                    .generated(&cond_kotlin(c))
+                    .code("\n");
             }
-            if let (Some(from), Some(to), Some(period)) = (cell.fill, cell.fill_to, cell.fill_period_s) {
-                w.code("        breathe[").int(index).code("] = intArrayOf(").generated(&argb(from)).code(", ").generated(&argb(to)).code(", ").int((period * 1000.0).round() as usize).code(")\n");
+            if let (Some(from), Some(to), Some(period)) =
+                (cell.fill, cell.fill_to, cell.fill_period_s)
+            {
+                w.code("        breathe[")
+                    .int(index)
+                    .code("] = intArrayOf(")
+                    .generated(&argb(from))
+                    .code(", ")
+                    .generated(&argb(to))
+                    .code(", ")
+                    .int((period * 1000.0).round() as usize)
+                    .code(")\n");
             }
             if let (Some(d), Some(period)) = (cell.drift_p, cell.drift_period_s) {
-                w.code("        drift[").int(index).code("] = doubleArrayOf(").double(d.x).code(", ").double(d.y).code(", ").double((period * 1000.0).round()).code(")\n");
+                w.code("        drift[")
+                    .int(index)
+                    .code("] = doubleArrayOf(")
+                    .double(d.x)
+                    .code(", ")
+                    .double(d.y)
+                    .code(", ")
+                    .double((period * 1000.0).round())
+                    .code(")\n");
             }
             if let Some(s) = cell.appear_s {
                 let from = cell.appear_from_p.unwrap_or_default();
-                w.code("        appear[").int(index).code("] = doubleArrayOf(").double(from.x).code(", ").double(from.y).code(", ").double((s * 1000.0).round()).code(")\n");
+                w.code("        appear[")
+                    .int(index)
+                    .code("] = doubleArrayOf(")
+                    .double(from.x)
+                    .code(", ")
+                    .double(from.y)
+                    .code(", ")
+                    .double((s * 1000.0).round())
+                    .code(")\n");
             }
         }
         w.code("        attach(cell)\n    }\n");
@@ -1290,7 +1459,9 @@ fn emit_view(
             .string(&format!("goya.state.v1/{}", scene.name))
             .code("\n    private val TYPES: Map<String, String> = linkedMapOf(");
         for (k, (key, ty)) in live.durable.iter().enumerate() {
-            if k > 0 { w.code(", "); }
+            if k > 0 {
+                w.code(", ");
+            }
             w.string(key).code(" to ").string(ty);
         }
         w.code(")\n").code(crate::android_live::DURABLE_BODY);
@@ -1328,7 +1499,11 @@ fn emit_view(
                 }
             });
         }
-        w.code(if live.durable.is_empty() { "\n        ))\n    }\n}\n" } else { "\n        ) + restored)\n    }\n}\n" });
+        w.code(if live.durable.is_empty() {
+            "\n        ))\n    }\n}\n"
+        } else {
+            "\n        ) + restored)\n    }\n}\n"
+        });
     }
     w.finish(handoff)
 }

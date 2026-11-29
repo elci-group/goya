@@ -142,17 +142,32 @@ fn holds(c: &Condition, v: Option<&D1Value>) -> bool {
 fn change(ctx: &str, a: Option<&D1Value>, b: Option<&D1Value>) -> Option<String> {
     match (a, b) {
         (Some(D1Value::Int(x)), Some(D1Value::Int(y))) if x != y => Some(if y > x {
-            format!("{ctx} increased by {}, from {x} to {y}", i128::from(*y) - i128::from(*x))
+            format!(
+                "{ctx} increased by {}, from {x} to {y}",
+                i128::from(*y) - i128::from(*x)
+            )
         } else {
-            format!("{ctx} decreased by {}, from {x} to {y}", i128::from(*x) - i128::from(*y))
+            format!(
+                "{ctx} decreased by {}, from {x} to {y}",
+                i128::from(*x) - i128::from(*y)
+            )
         }),
-        (Some(D1Value::Text(x)), Some(D1Value::Text(y))) if x != y => Some(format!("{ctx} changed from \"{x}\" to \"{y}\"")),
-        (Some(D1Value::Bool(x)), Some(D1Value::Bool(y))) if x != y => Some(format!("{ctx} changed from {x} to {y}")),
+        (Some(D1Value::Text(x)), Some(D1Value::Text(y))) if x != y => {
+            Some(format!("{ctx} changed from \"{x}\" to \"{y}\""))
+        }
+        (Some(D1Value::Bool(x)), Some(D1Value::Bool(y))) if x != y => {
+            Some(format!("{ctx} changed from {x} to {y}"))
+        }
         _ => None,
     }
 }
 
-fn preorder(cell: &SceneCell, parent: Option<usize>, cells: &mut Vec<SceneCell>, parents: &mut Vec<Option<usize>>) {
+fn preorder(
+    cell: &SceneCell,
+    parent: Option<usize>,
+    cells: &mut Vec<SceneCell>,
+    parents: &mut Vec<Option<usize>>,
+) {
     let me = cells.len();
     let mut flat = cell.clone();
     flat.children = Vec::new();
@@ -171,7 +186,14 @@ fn path_of(p: &goya_graphics_ir::Path) -> Option<tiny_skia::Path> {
             Segment::MoveTo(q) => b.move_to(q.x as f32, q.y as f32),
             Segment::LineTo(q) => b.line_to(q.x as f32, q.y as f32),
             Segment::QuadTo(c, q) => b.quad_to(c.x as f32, c.y as f32, q.x as f32, q.y as f32),
-            Segment::CubicTo(c1, c2, q) => b.cubic_to(c1.x as f32, c1.y as f32, c2.x as f32, c2.y as f32, q.x as f32, q.y as f32),
+            Segment::CubicTo(c1, c2, q) => b.cubic_to(
+                c1.x as f32,
+                c1.y as f32,
+                c2.x as f32,
+                c2.y as f32,
+                q.x as f32,
+                q.y as f32,
+            ),
             Segment::Close => b.close(),
         }
     }
@@ -199,10 +221,16 @@ impl Scene {
                 durable.push(d.key.clone());
             }
         }
-        let compiled = goya_lang::compile_d1_interactions(&parsed.scene).map_err(|e| e.to_string())?;
+        let compiled =
+            goya_lang::compile_d1_interactions(&parsed.scene).map_err(|e| e.to_string())?;
         let mut actions = HashMap::new();
         for c in compiled {
-            if let Some(decl) = parsed.scene.interactions.iter().find(|i| i.name == c.name()) {
+            if let Some(decl) = parsed
+                .scene
+                .interactions
+                .iter()
+                .find(|i| i.name == c.name())
+            {
                 actions.insert(decl.trigger_button.clone(), c);
             }
         }
@@ -211,19 +239,34 @@ impl Scene {
             .filter_map(|c| {
                 let key = c.text_from.as_ref()?;
                 let ty = *types.get(key)?;
-                Some((key.clone(), goya_lang::display_binding::context(c.text.as_deref(), key), ty))
+                Some((
+                    key.clone(),
+                    goya_lang::display_binding::context(c.text.as_deref(), key),
+                    ty,
+                ))
             })
             .collect();
         let mut graphics = Vec::new();
         for g in spec.graphics {
-            let inv = Inventory::open(g.bytes, &ParentBinding(g.binding), &GviLimits::default()).map_err(|e| format!("graphic {}: {e}", g.name))?;
+            let inv = Inventory::open(g.bytes, &ParentBinding(g.binding), &GviLimits::default())
+                .map_err(|e| format!("graphic {}: {e}", g.name))?;
             let paths = inv
                 .decode_geometry()
                 .map_err(|e| format!("graphic {}: {e}", g.name))?
                 .iter()
-                .map(|p| path_of(p).unwrap_or_else(|| tiny_skia::PathBuilder::from_rect(tiny_skia::Rect::from_xywh(0.0, 0.0, 1.0, 1.0).expect("unit rect"))))
+                .map(|p| {
+                    path_of(p).unwrap_or_else(|| {
+                        tiny_skia::PathBuilder::from_rect(
+                            tiny_skia::Rect::from_xywh(0.0, 0.0, 1.0, 1.0).expect("unit rect"),
+                        )
+                    })
+                })
                 .collect();
-            graphics.push(Gfx { inv, paths, steps: g.steps_ms.to_vec() });
+            graphics.push(Gfx {
+                inv,
+                paths,
+                steps: g.steps_ms.to_vec(),
+            });
         }
         let draws = cells
             .iter()
@@ -231,10 +274,16 @@ impl Scene {
                 let d = c.draw.as_ref()?;
                 let gi = spec.graphics.iter().position(|g| g.name == d.graphic)?;
                 let n = spec.graphics[gi].radices.len();
-                Some(DrawState { graphic: gi, shown: vec![0; n], target: vec![0; n], next_step: None })
+                Some(DrawState {
+                    graphic: gi,
+                    shown: vec![0; n],
+                    target: vec![0; n],
+                    next_step: None,
+                })
             })
             .collect();
-        let font = ab_glyph::FontRef::try_from_slice(spec.font).map_err(|e| format!("font: {e}"))?;
+        let font =
+            ab_glyph::FontRef::try_from_slice(spec.font).map_err(|e| format!("font: {e}"))?;
         let mut scene = Scene {
             frame: goya_lang::layout(&parsed.scene, f64::from(width), f64::from(height)),
             was_present: vec![false; cells.len()],
@@ -263,7 +312,9 @@ impl Scene {
             let mut store = Store::open(&scene.parsed.scene.name);
             match store.restore(&scene.types, &scene.durable) {
                 Ok(values) => scene.state.extend(values),
-                Err(e) => scene.errors.push(format!("saved state was not restored: {e}")),
+                Err(e) => scene
+                    .errors
+                    .push(format!("saved state was not restored: {e}")),
             }
             scene.store = Some(store);
         }
@@ -296,7 +347,10 @@ impl Scene {
     fn presence(&self) -> Vec<bool> {
         let mut out = vec![true; self.cells.len()];
         for i in 0..self.cells.len() {
-            let own = self.cells[i].present_when.as_ref().is_none_or(|c| holds(c, self.state.get(&c.key)));
+            let own = self.cells[i]
+                .present_when
+                .as_ref()
+                .is_none_or(|c| holds(c, self.state.get(&c.key)));
             out[i] = own && self.parents[i].is_none_or(|p| out[p]);
         }
         out
@@ -305,19 +359,30 @@ impl Scene {
     /// Present buttons in source order.
     fn buttons(&self) -> Vec<usize> {
         let present = self.presence();
-        (0..self.cells.len()).filter(|&i| present[i] && self.frame.nodes[i].is_button).collect()
+        (0..self.cells.len())
+            .filter(|&i| present[i] && self.frame.nodes[i].is_button)
+            .collect()
     }
 
     fn rect(&self, i: usize) -> (f32, f32, f32, f32) {
         let r = self.frame.nodes[i].rect;
-        (r.x as f32 / 1000.0, r.y as f32 / 1000.0, r.width as f32 / 1000.0, r.height as f32 / 1000.0)
+        (
+            r.x as f32 / 1000.0,
+            r.y as f32 / 1000.0,
+            r.width as f32 / 1000.0,
+            r.height as f32 / 1000.0,
+        )
     }
 
     /// Choose each @draw's target state from its rules.
     fn retarget(&mut self, immediately: bool) {
         for i in 0..self.cells.len() {
-            let Some(draw) = self.cells[i].draw.clone() else { continue };
-            let Some(ds) = self.draws[i].as_mut() else { continue };
+            let Some(draw) = self.cells[i].draw.clone() else {
+                continue;
+            };
+            let Some(ds) = self.draws[i].as_mut() else {
+                continue;
+            };
             let g = &self.graphics[ds.graphic];
             let names: Vec<(String, Vec<String>)> = g
                 .inv
@@ -325,7 +390,9 @@ impl Scene {
                 .iter()
                 .map(|d| {
                     let labels = match &d.domain {
-                        goya_gvi::Domain::Discrete(v) => v.iter().map(|v| v.label.clone()).collect(),
+                        goya_gvi::Domain::Discrete(v) => {
+                            v.iter().map(|v| v.label.clone()).collect()
+                        }
                         _ => Vec::new(),
                     };
                     (d.name.clone(), labels)
@@ -336,7 +403,11 @@ impl Scene {
                     .rules
                     .iter()
                     .filter(|r| &r.dimension == dim)
-                    .find(|r| r.when.as_ref().is_none_or(|c| holds(c, self.state.get(&c.key))))
+                    .find(|r| {
+                        r.when
+                            .as_ref()
+                            .is_none_or(|c| holds(c, self.state.get(&c.key)))
+                    })
                     .and_then(|r| labels.iter().position(|l| *l == r.value))
                     .unwrap_or(0);
                 ds.target[k] = chosen;
@@ -367,13 +438,22 @@ impl Scene {
                     continue;
                 }
                 if steps[k] > 0 {
-                    if ds.target[k] > ds.shown[k] { ds.shown[k] += 1 } else { ds.shown[k] -= 1 }
-                    wait = if wait == 0 { steps[k] } else { wait.min(steps[k]) };
+                    if ds.target[k] > ds.shown[k] {
+                        ds.shown[k] += 1
+                    } else {
+                        ds.shown[k] -= 1
+                    }
+                    wait = if wait == 0 {
+                        steps[k]
+                    } else {
+                        wait.min(steps[k])
+                    };
                 } else {
                     ds.shown[k] = ds.target[k];
                 }
             }
-            ds.next_step = (ds.shown != ds.target).then(|| now + std::time::Duration::from_millis(u64::from(wait.max(1))));
+            ds.next_step = (ds.shown != ds.target)
+                .then(|| now + std::time::Duration::from_millis(u64::from(wait.max(1))));
         }
         for (i, a) in self.appear_from.iter().enumerate() {
             if let (Some(t), Some(s)) = (a, self.cells[i].appear_s) {
@@ -387,14 +467,20 @@ impl Scene {
 
     /// Whether the scene has ambient motion (breathing or drift).
     pub fn ambient(&self) -> bool {
-        !self.reduce_motion && self.cells.iter().any(|c| c.fill_to.is_some() || c.drift_p.is_some())
+        !self.reduce_motion
+            && self
+                .cells
+                .iter()
+                .any(|c| c.fill_to.is_some() || c.drift_p.is_some())
     }
 
     /// Activate the present button `i`: stage, save durable state, commit,
     /// announce.
     pub fn activate(&mut self, i: usize) {
         let name = self.cells[i].name.clone();
-        let Some(action) = self.actions.get(&name) else { return };
+        let Some(action) = self.actions.get(&name) else {
+            return;
+        };
         let touched: Vec<String> = action
             .state_reads()
             .iter()
@@ -423,7 +509,11 @@ impl Scene {
         let mut staged = self.state.clone();
         staged.extend(outcome.next_state);
         // D12: save, then show.
-        if action.state_writes().iter().any(|k| self.durable.contains(&k.name)) {
+        if action
+            .state_writes()
+            .iter()
+            .any(|k| self.durable.contains(&k.name))
+        {
             if let Some(store) = self.store.as_mut() {
                 if let Err(e) = store.save(&staged, &self.types, &self.durable) {
                     self.errors.push(format!("{name}: {e}"));
@@ -435,7 +525,11 @@ impl Scene {
         let present = self.presence();
         let now = Instant::now();
         for j in 0..self.cells.len() {
-            if present[j] && !self.was_present[j] && self.cells[j].appear_s.is_some() && !self.reduce_motion {
+            if present[j]
+                && !self.was_present[j]
+                && self.cells[j].appear_s.is_some()
+                && !self.reduce_motion
+            {
                 self.appear_from[j] = Some(now);
             }
         }
@@ -465,14 +559,13 @@ impl Scene {
         }
         let r = self.frame.nodes[f].rect;
         let (cx, cy) = (r.x + r.width / 2, r.y + r.height / 2);
-        self.focus = buttons
-            .iter()
-            .copied()
-            .min_by_key(|&b| {
-                let s = self.frame.nodes[b].rect;
-                if s == r { return 0 }
-                (s.x + s.width / 2 - cx).abs() + (s.y + s.height / 2 - cy).abs() + 1
-            });
+        self.focus = buttons.iter().copied().min_by_key(|&b| {
+            let s = self.frame.nodes[b].rect;
+            if s == r {
+                return 0;
+            }
+            (s.x + s.width / 2 - cx).abs() + (s.y + s.height / 2 - cy).abs() + 1
+        });
     }
 
     /// Arrow-key navigation between present buttons.
@@ -491,7 +584,11 @@ impl Scene {
             .filter_map(|b| {
                 let s = self.frame.nodes[b].rect;
                 let (ox, oy) = (s.x + s.width / 2 - cx, s.y + s.height / 2 - cy);
-                let (along, across) = if dx != 0 { (ox * i64::from(dx), oy.abs()) } else { (oy * i64::from(dy), ox.abs()) };
+                let (along, across) = if dx != 0 {
+                    (ox * i64::from(dx), oy.abs())
+                } else {
+                    (oy * i64::from(dy), ox.abs())
+                };
                 (along > 0).then_some((along + 2 * across, b))
             })
             .min();
@@ -507,7 +604,11 @@ impl Scene {
     }
 
     pub fn press_digit(&mut self, d: u8) {
-        if let Some(b) = self.buttons().into_iter().find(|&b| self.cells[b].remote_digit == Some(d)) {
+        if let Some(b) = self
+            .buttons()
+            .into_iter()
+            .find(|&b| self.cells[b].remote_digit == Some(d))
+        {
             self.focus = Some(b);
             self.activate(b);
         }
@@ -537,11 +638,15 @@ impl Scene {
         let mut at = Some(i);
         while let Some(n) = at {
             let parent = self.parents[n];
-            let (pw, ph) = parent.map_or((self.width as f32, self.height as f32), |p| (self.rect(p).2, self.rect(p).3));
+            let (pw, ph) = parent.map_or((self.width as f32, self.height as f32), |p| {
+                (self.rect(p).2, self.rect(p).3)
+            });
             let c = &self.cells[n];
             if !self.reduce_motion {
                 if let (Some(d), Some(period)) = (c.drift_p, c.drift_period_s) {
-                    let a = 2.0 * std::f64::consts::PI * (now.duration_since(self.start).as_secs_f64() / period).fract();
+                    let a = 2.0
+                        * std::f64::consts::PI
+                        * (now.duration_since(self.start).as_secs_f64() / period).fract();
                     dx += (d.x * f64::from(pw) * a.cos()) as f32;
                     dy += (d.y * f64::from(ph) * a.sin()) as f32;
                 }
@@ -580,7 +685,12 @@ impl Scene {
 
     fn paint(rgb: u32, alpha: f32) -> tiny_skia::Paint<'static> {
         let mut p = tiny_skia::Paint::default();
-        p.set_color_rgba8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, (alpha * 255.0).round().clamp(0.0, 255.0) as u8);
+        p.set_color_rgba8(
+            (rgb >> 16) as u8,
+            (rgb >> 8) as u8,
+            rgb as u8,
+            (alpha * 255.0).round().clamp(0.0, 255.0) as u8,
+        );
         p.anti_alias = true;
         p
     }
@@ -588,7 +698,8 @@ impl Scene {
     /// Render the current state into an RGBA frame.
     pub fn render(&self) -> tiny_skia::Pixmap {
         let now = Instant::now();
-        let mut pm = tiny_skia::Pixmap::new(self.width.max(1), self.height.max(1)).expect("non-empty frame");
+        let mut pm =
+            tiny_skia::Pixmap::new(self.width.max(1), self.height.max(1)).expect("non-empty frame");
         pm.fill(tiny_skia::Color::WHITE);
         let present = self.presence();
         let focused = self.focus.filter(|f| present[*f]);
@@ -602,20 +713,41 @@ impl Scene {
             }
             let (x, y, w, h) = self.rect(i);
             let (x, y) = (x + dx, y + dy);
-            let Some(rect) = tiny_skia::Rect::from_xywh(x, y, w.max(0.01), h.max(0.01)) else { continue };
+            let Some(rect) = tiny_skia::Rect::from_xywh(x, y, w.max(0.01), h.max(0.01)) else {
+                continue;
+            };
             let node = &self.frame.nodes[i];
             if let Some(fill) = self.fill_at(i, now) {
-                pm.fill_rect(rect, &Self::paint(fill, alpha), tiny_skia::Transform::identity(), None);
+                pm.fill_rect(
+                    rect,
+                    &Self::paint(fill, alpha),
+                    tiny_skia::Transform::identity(),
+                    None,
+                );
             }
             if let Some(ds) = &self.draws[i] {
                 self.paint_graphic(&mut pm, ds, x, y, w, h, alpha);
             }
             if let (Some(stroke), Some(sw)) = (node.stroke, node.stroke_width_mp) {
                 let sw = sw as f32 / 1000.0;
-                if let Some(inner) = tiny_skia::Rect::from_xywh(x + sw / 2.0, y + sw / 2.0, (w - sw).max(0.01), (h - sw).max(0.01)) {
+                if let Some(inner) = tiny_skia::Rect::from_xywh(
+                    x + sw / 2.0,
+                    y + sw / 2.0,
+                    (w - sw).max(0.01),
+                    (h - sw).max(0.01),
+                ) {
                     let path = tiny_skia::PathBuilder::from_rect(inner);
-                    let st = tiny_skia::Stroke { width: sw, ..Default::default() };
-                    pm.stroke_path(&path, &Self::paint(stroke, alpha), &st, tiny_skia::Transform::identity(), None);
+                    let st = tiny_skia::Stroke {
+                        width: sw,
+                        ..Default::default()
+                    };
+                    pm.stroke_path(
+                        &path,
+                        &Self::paint(stroke, alpha),
+                        &st,
+                        tiny_skia::Transform::identity(),
+                        None,
+                    );
                 }
             }
             let mut text = node.text.clone().unwrap_or_default();
@@ -624,13 +756,39 @@ impl Scene {
             }
             if !text.is_empty() {
                 let size = node.text_size_mp.map_or(16.0, |s| s as f32 / 1000.0);
-                self.draw_text(&mut pm, &text, x, y, w, h, size, node.is_button, node.anchor, self.cells[i].text_from.is_some(), alpha);
+                self.draw_text(
+                    &mut pm,
+                    &text,
+                    x,
+                    y,
+                    w,
+                    h,
+                    size,
+                    node.is_button,
+                    node.anchor,
+                    self.cells[i].text_from.is_some(),
+                    alpha,
+                );
             }
             if Some(i) == focused {
                 for (grow, colour) in [(6.0f32, 0xffffffu32), (2.0, 0x000000)] {
-                    if let Some(ring) = tiny_skia::Rect::from_xywh(x - grow, y - grow, w + 2.0 * grow, h + 2.0 * grow) {
-                        let st = tiny_skia::Stroke { width: 4.0, ..Default::default() };
-                        pm.stroke_path(&tiny_skia::PathBuilder::from_rect(ring), &Self::paint(colour, 1.0), &st, tiny_skia::Transform::identity(), None);
+                    if let Some(ring) = tiny_skia::Rect::from_xywh(
+                        x - grow,
+                        y - grow,
+                        w + 2.0 * grow,
+                        h + 2.0 * grow,
+                    ) {
+                        let st = tiny_skia::Stroke {
+                            width: 4.0,
+                            ..Default::default()
+                        };
+                        pm.stroke_path(
+                            &tiny_skia::PathBuilder::from_rect(ring),
+                            &Self::paint(colour, 1.0),
+                            &st,
+                            tiny_skia::Transform::identity(),
+                            None,
+                        );
                     }
                 }
             }
@@ -639,7 +797,16 @@ impl Scene {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn paint_graphic(&self, pm: &mut tiny_skia::Pixmap, ds: &DrawState, x: f32, y: f32, w: f32, h: f32, alpha: f32) {
+    fn paint_graphic(
+        &self,
+        pm: &mut tiny_skia::Pixmap,
+        ds: &DrawState,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        alpha: f32,
+    ) {
         let g = &self.graphics[ds.graphic];
         let state: Vec<u16> = ds.shown.iter().map(|&v| v as u16).collect();
         let Ok(p) = g.inv.resolve(&state) else { return };
@@ -660,7 +827,12 @@ impl Scene {
             let o = f32::from(p.opacity(k)) / 255.0 * alpha;
             if let Some(f) = style.fill {
                 let mut paint = tiny_skia::Paint::default();
-                paint.set_color_rgba8(f.colour.r, f.colour.g, f.colour.b, (f32::from(f.colour.a) * o).round() as u8);
+                paint.set_color_rgba8(
+                    f.colour.r,
+                    f.colour.g,
+                    f.colour.b,
+                    (f32::from(f.colour.a) * o).round() as u8,
+                );
                 paint.anti_alias = true;
                 let rule = match f.rule {
                     goya_graphics_ir::FillRule::EvenOdd => tiny_skia::FillRule::EvenOdd,
@@ -670,7 +842,12 @@ impl Scene {
             }
             if let Some(s) = style.stroke {
                 let mut paint = tiny_skia::Paint::default();
-                paint.set_color_rgba8(s.colour.r, s.colour.g, s.colour.b, (f32::from(s.colour.a) * o).round() as u8);
+                paint.set_color_rgba8(
+                    s.colour.r,
+                    s.colour.g,
+                    s.colour.b,
+                    (f32::from(s.colour.a) * o).round() as u8,
+                );
                 paint.anti_alias = true;
                 let st = tiny_skia::Stroke {
                     width: s.width as f32,
@@ -688,10 +865,24 @@ impl Scene {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_text(&self, pm: &mut tiny_skia::Pixmap, text: &str, x: f32, y: f32, w: f32, h: f32, size: f32, centered: bool, anchor: goya_lang::Anchor, wrap: bool, alpha: f32) {
+    fn draw_text(
+        &self,
+        pm: &mut tiny_skia::Pixmap,
+        text: &str,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        size: f32,
+        centered: bool,
+        anchor: goya_lang::Anchor,
+        wrap: bool,
+        alpha: f32,
+    ) {
         use ab_glyph::{Font, ScaleFont};
         let font = self.font.as_scaled(ab_glyph::PxScale::from(size));
-        let width_of = |s: &str| -> f32 { s.chars().map(|c| font.h_advance(font.glyph_id(c))).sum() };
+        let width_of =
+            |s: &str| -> f32 { s.chars().map(|c| font.h_advance(font.glyph_id(c))).sum() };
         // Lines: authored breaks, then (for live text) words wrapped at the edge.
         let mut lines: Vec<String> = Vec::new();
         for authored in text.split('\n') {
@@ -701,7 +892,11 @@ impl Scene {
             }
             let mut line = String::new();
             for word in authored.split(' ') {
-                let candidate = if line.is_empty() { word.to_owned() } else { format!("{line} {word}") };
+                let candidate = if line.is_empty() {
+                    word.to_owned()
+                } else {
+                    format!("{line} {word}")
+                };
                 if !line.is_empty() && width_of(&candidate) > w {
                     lines.push(std::mem::take(&mut line));
                     line = word.to_owned();
@@ -715,7 +910,12 @@ impl Scene {
         let block_h = line_h * lines.len() as f32;
         let mut top = if centered { y + (h - block_h) / 2.0 } else { y };
         let (cw, ch) = (pm.width() as i32, pm.height() as i32);
-        let (clip_x0, clip_y0, clip_x1, clip_y1) = (x.max(0.0) as i32, y.max(0.0) as i32, ((x + w) as i32).min(cw), ((y + h) as i32).min(ch));
+        let (clip_x0, clip_y0, clip_x1, clip_y1) = (
+            x.max(0.0) as i32,
+            y.max(0.0) as i32,
+            ((x + w) as i32).min(cw),
+            ((y + h) as i32).min(ch),
+        );
         let a = (alpha * 255.0) as u32;
         for line in &lines {
             let lw = width_of(line);
@@ -729,9 +929,14 @@ impl Scene {
             let baseline = top + font.ascent();
             for c in line.chars() {
                 let id = font.glyph_id(c);
-                let glyph = id.with_scale_and_position(ab_glyph::PxScale::from(size), ab_glyph::point(pen, baseline));
+                let glyph = id.with_scale_and_position(
+                    ab_glyph::PxScale::from(size),
+                    ab_glyph::point(pen, baseline),
+                );
                 pen += font.h_advance(id);
-                let Some(outline) = self.font.outline_glyph(glyph) else { continue };
+                let Some(outline) = self.font.outline_glyph(glyph) else {
+                    continue;
+                };
                 let b = outline.px_bounds();
                 let pixels = pm.pixels_mut();
                 outline.draw(|gx, gy, cov| {
@@ -744,7 +949,13 @@ impl Scene {
                     let idx = (py * cw + px) as usize;
                     let d = pixels[idx];
                     let blend = |dst: u8| ((u32::from(dst) * (255 - k)) / 255) as u8;
-                    pixels[idx] = tiny_skia::PremultipliedColorU8::from_rgba(blend(d.red()), blend(d.green()), blend(d.blue()), 255).unwrap_or(d);
+                    pixels[idx] = tiny_skia::PremultipliedColorU8::from_rgba(
+                        blend(d.red()),
+                        blend(d.green()),
+                        blend(d.blue()),
+                        255,
+                    )
+                    .unwrap_or(d);
                 });
             }
             top += line_h;
@@ -771,7 +982,12 @@ impl Scene {
                 text.push_str(&shown(self.state.get(key)));
             }
             let (x, y, w, h) = self.rect(i);
-            let bounds = Rect { x0: f64::from(x), y0: f64::from(y), x1: f64::from(x + w), y1: f64::from(y + h) };
+            let bounds = Rect {
+                x0: f64::from(x),
+                y0: f64::from(y),
+                x1: f64::from(x + w),
+                y1: f64::from(y + h),
+            };
             if node.is_button {
                 let mut b = NodeBuilder::new(Role::Button);
                 b.set_name(c.iden.as_ref().map_or(text.clone(), |d| d.label.clone()));
@@ -801,8 +1017,15 @@ impl Scene {
         window.set_name(self.parsed.scene.name.clone());
         window.set_children(children);
         nodes.push((root, window.build()));
-        let focus = self.focus.filter(|f| present[*f]).map_or(root, |f| NodeId(f as u64));
-        TreeUpdate { nodes, tree: Some(Tree::new(root)), focus }
+        let focus = self
+            .focus
+            .filter(|f| present[*f])
+            .map_or(root, |f| NodeId(f as u64));
+        TreeUpdate {
+            nodes,
+            tree: Some(Tree::new(root)),
+            focus,
+        }
     }
 
     /// Handle an AccessKit action on node `id`.
@@ -853,11 +1076,18 @@ impl Store {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")));
-        Store { path: base.map(|b| b.join("goya").join(format!("{ontology}.json"))), stored: None, failed: false, extra: BTreeMap::new() }
+        Store {
+            path: base.map(|b| b.join("goya").join(format!("{ontology}.json"))),
+            stored: None,
+            failed: false,
+            extra: BTreeMap::new(),
+        }
     }
 
     fn read(&self) -> Result<Option<String>, String> {
-        let Some(path) = &self.path else { return Err("no state directory".into()) };
+        let Some(path) = &self.path else {
+            return Err("no state directory".into());
+        };
         match std::fs::read_to_string(path) {
             Ok(t) => Ok(Some(t)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -865,23 +1095,36 @@ impl Store {
         }
     }
 
-    fn restore(&mut self, types: &BTreeMap<String, InteractionType>, durable: &[String]) -> Result<BTreeMap<String, D1Value>, String> {
+    fn restore(
+        &mut self,
+        types: &BTreeMap<String, InteractionType>,
+        durable: &[String],
+    ) -> Result<BTreeMap<String, D1Value>, String> {
         let result = (|| {
             let text = self.read()?;
             self.stored = text.clone();
-            let Some(text) = text else { return Ok(BTreeMap::new()) };
+            let Some(text) = text else {
+                return Ok(BTreeMap::new());
+            };
             if text.len() > 1 << 20 {
                 return Err("record above 1 MiB".to_owned());
             }
             let rec: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
             let obj = rec.as_object().ok_or("record is not an object")?;
-            if obj.len() != 2 || obj.get("format").and_then(|f| f.as_str()) != Some("goya.state.v1") {
+            if obj.len() != 2 || obj.get("format").and_then(|f| f.as_str()) != Some("goya.state.v1")
+            {
                 return Err("unknown record envelope".into());
             }
-            let values = obj.get("values").and_then(|v| v.as_object()).ok_or("record has no values")?;
+            let values = obj
+                .get("values")
+                .and_then(|v| v.as_object())
+                .ok_or("record has no values")?;
             let mut out = BTreeMap::new();
             for (k, e) in values {
-                let e = e.as_array().filter(|a| a.len() == 2).ok_or(format!("entry {k} is not a pair"))?;
+                let e = e
+                    .as_array()
+                    .filter(|a| a.len() == 2)
+                    .ok_or(format!("entry {k} is not a pair"))?;
                 let tag = e[0].as_str().unwrap_or("");
                 let v = match tag {
                     "int" => {
@@ -895,7 +1138,11 @@ impl Store {
                         }
                         D1Value::Int(s.parse().map_err(|_| format!("int out of range for {k}"))?)
                     }
-                    "text" => D1Value::Text(e[1].as_str().ok_or(format!("invalid text for {k}"))?.to_owned()),
+                    "text" => D1Value::Text(
+                        e[1].as_str()
+                            .ok_or(format!("invalid text for {k}"))?
+                            .to_owned(),
+                    ),
                     "bool" => D1Value::Bool(e[1].as_bool().ok_or(format!("invalid bool for {k}"))?),
                     _ => return Err(format!("unknown type tag for {k}")),
                 };
@@ -910,7 +1157,8 @@ impl Store {
                     }
                     out.insert(k.clone(), v);
                 } else {
-                    self.extra.insert(k.clone(), serde_json::to_string(e).unwrap_or_default());
+                    self.extra
+                        .insert(k.clone(), serde_json::to_string(e).unwrap_or_default());
                 }
             }
             Ok(out)
@@ -922,14 +1170,23 @@ impl Store {
         result
     }
 
-    fn save(&mut self, state: &BTreeMap<String, D1Value>, types: &BTreeMap<String, InteractionType>, durable: &[String]) -> Result<(), String> {
+    fn save(
+        &mut self,
+        state: &BTreeMap<String, D1Value>,
+        types: &BTreeMap<String, InteractionType>,
+        durable: &[String],
+    ) -> Result<(), String> {
         if self.failed {
             return Err("durable state was not restored, so it is not overwritten (D4)".into());
         }
         if self.read()? != self.stored {
             return Err("durable state changed in another window; restart to continue (D8)".into());
         }
-        let mut entries: Vec<String> = self.extra.iter().map(|(k, raw)| format!("{}:{raw}", quote(k))).collect();
+        let mut entries: Vec<String> = self
+            .extra
+            .iter()
+            .map(|(k, raw)| format!("{}:{raw}", quote(k)))
+            .collect();
         for k in durable {
             let entry = match (state.get(k), types.get(k)) {
                 (Some(D1Value::Int(i)), _) => format!("[\"int\",{}]", quote(&i.to_string())),
@@ -939,7 +1196,10 @@ impl Store {
             };
             entries.push(format!("{}:{entry}", quote(k)));
         }
-        let text = format!("{{\"format\":\"goya.state.v1\",\"values\":{{{}}}}}", entries.join(","));
+        let text = format!(
+            "{{\"format\":\"goya.state.v1\",\"values\":{{{}}}}}",
+            entries.join(",")
+        );
         let path = self.path.clone().ok_or("no state directory")?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -981,8 +1241,15 @@ impl accesskit::DeactivationHandler for Deactivation {
 impl A11y {
     pub fn new(initial: accesskit::TreeUpdate) -> A11y {
         let (tx, rx) = mpsc::channel();
-        let adapter = accesskit_unix::Adapter::new(Activation(Arc::new(Mutex::new(Some(initial)))), Actions(Mutex::new(tx)), Deactivation);
-        A11y { adapter, actions: rx }
+        let adapter = accesskit_unix::Adapter::new(
+            Activation(Arc::new(Mutex::new(Some(initial)))),
+            Actions(Mutex::new(tx)),
+            Deactivation,
+        );
+        A11y {
+            adapter,
+            actions: rx,
+        }
     }
 
     pub fn update(&mut self, scene: &Scene) {

@@ -140,7 +140,9 @@ pub enum DesktopMessage {
         duplicate: bool,
     },
     /// The message was understood and refused.
-    Refused { reason: String },
+    Refused {
+        reason: String,
+    },
     /// New values for the TV's `field` bindings: after an act, or pushed
     /// on a poll when they change.
     Fields {
@@ -196,7 +198,10 @@ impl Presentation {
         };
         let have: Vec<&str> = self.slots.iter().map(|a| a.slot.as_str()).collect();
         if have != want {
-            return Err(format!("{:?} needs slots {want:?}, not {have:?}", self.mode));
+            return Err(format!(
+                "{:?} needs slots {want:?}, not {have:?}",
+                self.mode
+            ));
         }
         for a in &self.slots {
             let video = a.mime == "video/mp4";
@@ -209,11 +214,18 @@ impl Presentation {
             if a.mime != "image/png" && a.mime != "image/jpeg" && !video {
                 return Err(format!("{} has unsupported type {}", a.id, a.mime));
             }
-            let max = if video { MAX_VIDEO_BYTES } else { MAX_IMAGE_BYTES };
+            let max = if video {
+                MAX_VIDEO_BYTES
+            } else {
+                MAX_IMAGE_BYTES
+            };
             if a.byte_length == 0 || a.byte_length > max {
                 return Err(format!("{} has {} bytes", a.id, a.byte_length));
             }
-            if u64::from(a.width) * u64::from(a.height) > MAX_IMAGE_PIXELS || a.width == 0 || a.height == 0 {
+            if u64::from(a.width) * u64::from(a.height) > MAX_IMAGE_PIXELS
+                || a.width == 0
+                || a.height == 0
+            {
                 return Err(format!("{} is {}x{}", a.id, a.width, a.height));
             }
             if a.sha256.len() != 64 || !a.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -234,17 +246,34 @@ mod tests {
             serde_json::to_string(&TvMessage::Poll { after: None }).unwrap(),
             r#"{"type":"poll","after":null}"#
         );
-        assert_eq!(serde_json::from_str::<TvMessage>(r#"{"type":"confirm"}"#).unwrap(), TvMessage::Confirm);
-        assert!(serde_json::from_str::<TvMessage>(r#"{"type":"poll","after":null,"extra":1}"#).is_err());
+        assert_eq!(
+            serde_json::from_str::<TvMessage>(r#"{"type":"confirm"}"#).unwrap(),
+            TvMessage::Confirm
+        );
+        assert!(
+            serde_json::from_str::<TvMessage>(r#"{"type":"poll","after":null,"extra":1}"#).is_err()
+        );
         // An act with nothing shown, as the TV runtime sends it.
-        let act: TvMessage =
-            serde_json::from_str(r#"{"type":"act","presentation_id":null,"name":"wake","arg":"2"}"#).unwrap();
-        assert_eq!(act, TvMessage::Act { presentation_id: None, name: "wake".into(), arg: Some("2".into()) });
+        let act: TvMessage = serde_json::from_str(
+            r#"{"type":"act","presentation_id":null,"name":"wake","arg":"2"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            act,
+            TvMessage::Act {
+                presentation_id: None,
+                name: "wake".into(),
+                arg: Some("2".into())
+            }
+        );
         let fields = DesktopMessage::Fields {
             values: BTreeMap::from([("d1_cpu".to_string(), FieldValue::Int(23))]),
             notice: None,
         };
-        assert_eq!(serde_json::to_string(&fields).unwrap(), r#"{"type":"fields","values":{"d1_cpu":23},"notice":null}"#);
+        assert_eq!(
+            serde_json::to_string(&fields).unwrap(),
+            r#"{"type":"fields","values":{"d1_cpu":23},"notice":null}"#
+        );
     }
 
     #[test]
@@ -272,8 +301,15 @@ mod tests {
         p.mode = PresentationMode::Compare;
         assert!(p.validate().is_err());
         p.slots = vec![
-            ArtefactRef { slot: "left".into(), ..a.clone() },
-            ArtefactRef { slot: "right".into(), width: 5000, ..a },
+            ArtefactRef {
+                slot: "left".into(),
+                ..a.clone()
+            },
+            ArtefactRef {
+                slot: "right".into(),
+                width: 5000,
+                ..a
+            },
         ];
         assert!(p.validate().unwrap_err().contains("5000x4000"));
     }

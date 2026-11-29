@@ -65,6 +65,9 @@ fn take(opts: &[(String, String)], name: &str) -> Option<String> {
 }
 
 /// `arachnid import-svg`: convert SVG artwork to `@graphic` source on stdout.
+/// `--gvi <file>` also compiles the graphic to a GY-GVI/0 inventory at
+/// `<file>` and reports its SHA-256, radices and steps, so callers (such as
+/// the show-logo service) can convert and cache in one step.
 fn import_svg(file: &str, opts: &[(String, String)]) -> Result<String, String> {
     use goya_lang::svg_import::{parse_svg, to_graphic, Placement};
     let known = [
@@ -75,6 +78,7 @@ fn import_svg(file: &str, opts: &[(String, String)]) -> Result<String, String> {
         "fill",
         "background",
         "radius",
+        "gvi",
     ];
     if let Some((n, _)) = opts.iter().find(|(n, _)| !known.contains(&n.as_str())) {
         return Err(format!("unknown option --{n}"));
@@ -110,7 +114,29 @@ fn import_svg(file: &str, opts: &[(String, String)]) -> Result<String, String> {
     };
     let svg = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
     let art = parse_svg(&svg).map_err(|e| format!("{file}: {e}"))?;
-    to_graphic(&art, &name, &id, &place).map_err(|e| format!("{file}: {e}"))
+    let source = to_graphic(&art, &name, &id, &place).map_err(|e| format!("{file}: {e}"))?;
+    if let Some(out) = take(opts, "gvi") {
+        let scene = format!("@ontology show_logos {{\n{source}\n}}\n");
+        let parsed = goya_lang::parse_with_source_map(&scene)
+            .map_err(|e| format!("imported graphic failed to parse: {e}"))?;
+        let mut compiled = arachnid::graphics::compile_all(&parsed)
+            .map_err(|ds| ds.into_iter().map(|d| d.message).collect::<Vec<_>>().join("; "))?;
+        if compiled.len() != 1 {
+            return Err(format!("expected one compiled graphic, got {}", compiled.len()));
+        }
+        let g = compiled.remove(0);
+        let radices: Vec<String> = g.dims.iter().map(|d| d.1.len().to_string()).collect();
+        let steps: Vec<String> = g.dims.iter().map(|d| d.2.unwrap_or(0).to_string()).collect();
+        std::fs::write(&out, &g.bytes).map_err(|e| format!("{out}: {e}"))?;
+        return Ok(format!(
+            "{source}\n// gvi: {} bytes, sha256 {}, radices [{}], steps [{}]\n",
+            g.bytes.len(),
+            g.sha256,
+            radices.join(","),
+            steps.join(",")
+        ));
+    }
+    Ok(source)
 }
 
 fn platforms() {

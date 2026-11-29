@@ -254,9 +254,8 @@ fn refuse_platform_rules(
 /// it has a control or an interaction (decided on the loose parse, so a
 /// strict refusal is reported by the profile that would admit the scene).
 fn viewport_interactive(source: &str) -> bool {
-    goya_lang::parse_with_source_map(source).is_ok_and(|parsed| {
-        !parsed.scene.interactions.is_empty() || control_in(&parsed.scene.root)
-    })
+    goya_lang::parse_with_source_map(source)
+        .is_ok_and(|parsed| !parsed.scene.interactions.is_empty() || control_in(&parsed.scene.root))
 }
 
 fn control_in(cell: &SceneCell) -> bool {
@@ -1109,10 +1108,9 @@ mod tests {
             panic!("expected a static window");
         };
         assert_eq!(window.labels[0].iden.as_ref().unwrap().0, "Headline");
-        assert!(window
-            .dispositions
-            .iter()
-            .any(|d| d.subject == "label.headline @iden" && d.detail.contains("UI Automation Name")));
+        assert!(window.dispositions.iter().any(
+            |d| d.subject == "label.headline @iden" && d.detail.contains("UI Automation Name")
+        ));
         // The group has no text, so it becomes no control to name.
         let container = source.replace(
             "id: \"panel.group\";",
@@ -1122,7 +1120,11 @@ mod tests {
             Err(error) => error,
             Ok(_) => panic!("a text-less @iden was admitted"),
         };
-        assert!(error.message.contains("no Win32 control to name"), "{}", error.message);
+        assert!(
+            error.message.contains("no Win32 control to name"),
+            "{}",
+            error.message
+        );
         assert_eq!(
             &container[error.start.unwrap()..error.end.unwrap()],
             "@iden { label: \"Panel\"; }"
@@ -1138,7 +1140,11 @@ mod tests {
             @platform windows { "media": only-use("native.player"); }
         }"#;
         let error = parsed_for_platform(source, "windows", false).unwrap_err();
-        assert!(error.message.contains("windows platform exception"), "{}", error.message);
+        assert!(
+            error.message.contains("windows platform exception"),
+            "{}",
+            error.message
+        );
         assert_eq!(
             &source[error.start.unwrap()..error.end.unwrap()],
             "\"media\": only-use(\"native.player\");"

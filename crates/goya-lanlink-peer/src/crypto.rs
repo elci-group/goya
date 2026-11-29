@@ -77,7 +77,9 @@ pub fn seal(k: &[u8; 32], ctr: u64, aad: &[u8], plaintext: &[u8]) -> Vec<u8> {
 
 pub fn open(k: &[u8; 32], ctr: u64, aad: &[u8], ct: &[u8]) -> Option<Vec<u8>> {
     let mut buf = ct.to_vec();
-    let plain = key(k).open_in_place(nonce(ctr), aead::Aad::from(aad), &mut buf).ok()?;
+    let plain = key(k)
+        .open_in_place(nonce(ctr), aead::Aad::from(aad), &mut buf)
+        .ok()?;
     Some(plain.to_vec())
 }
 
@@ -123,13 +125,34 @@ pub(crate) mod tests {
         let a = aad("00112233445566778899aabbccddeeff", MSG_PATH);
         let ct = seal(&d.tv_to_desktop, 1, &a, br#"{"type":"confirm"}"#);
         assert_eq!(d.sas, "697695");
-        assert_eq!(hex(&sha256(&d.tv_to_desktop)), "fdfaed7d64ebabfcb079d547f7608892116000e18c2c9d2e298923738202394c");
-        assert_eq!(hex(&sha256(&d.desktop_to_tv)), "98c3686e316fbe2f3b84dcbe2e3e909748630fb4efe956ec3c3a23c6af7ad24f");
-        assert_eq!(B64.encode(&ct), "7tyNrS4BmMrEYTaYRiqaYLkfbllRRo8cOHPyk/tSxmEP+Q==");
-        assert_eq!(open(&d.tv_to_desktop, 1, &a, &ct).unwrap(), br#"{"type":"confirm"}"#);
-        assert!(open(&d.tv_to_desktop, 2, &a, &ct).is_none(), "counter is bound");
-        assert!(open(&d.desktop_to_tv, 1, &a, &ct).is_none(), "direction is bound");
-        assert!(open(&d.tv_to_desktop, 1, &aad("other", MSG_PATH), &ct).is_none(), "pairing is bound");
+        assert_eq!(
+            hex(&sha256(&d.tv_to_desktop)),
+            "fdfaed7d64ebabfcb079d547f7608892116000e18c2c9d2e298923738202394c"
+        );
+        assert_eq!(
+            hex(&sha256(&d.desktop_to_tv)),
+            "98c3686e316fbe2f3b84dcbe2e3e909748630fb4efe956ec3c3a23c6af7ad24f"
+        );
+        assert_eq!(
+            B64.encode(&ct),
+            "7tyNrS4BmMrEYTaYRiqaYLkfbllRRo8cOHPyk/tSxmEP+Q=="
+        );
+        assert_eq!(
+            open(&d.tv_to_desktop, 1, &a, &ct).unwrap(),
+            br#"{"type":"confirm"}"#
+        );
+        assert!(
+            open(&d.tv_to_desktop, 2, &a, &ct).is_none(),
+            "counter is bound"
+        );
+        assert!(
+            open(&d.desktop_to_tv, 1, &a, &ct).is_none(),
+            "direction is bound"
+        );
+        assert!(
+            open(&d.tv_to_desktop, 1, &aad("other", MSG_PATH), &ct).is_none(),
+            "pairing is bound"
+        );
     }
 
     #[test]
@@ -137,11 +160,31 @@ pub(crate) mod tests {
         let rng = SystemRandom::new();
         let a = agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &rng).unwrap();
         let b = agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &rng).unwrap();
-        let (pa, pb) = (a.compute_public_key().unwrap(), b.compute_public_key().unwrap());
-        assert_eq!(pa.as_ref().len(), 65, "raw uncompressed, as WebCrypto exports");
-        let za = agreement::agree_ephemeral(a, &agreement::UnparsedPublicKey::new(&agreement::ECDH_P256, pb.as_ref()), |z| z.to_vec()).unwrap();
-        let zb = agreement::agree_ephemeral(b, &agreement::UnparsedPublicKey::new(&agreement::ECDH_P256, pa.as_ref()), |z| z.to_vec()).unwrap();
-        assert_eq!(derive(&za, pa.as_ref(), pb.as_ref()), derive(&zb, pa.as_ref(), pb.as_ref()));
+        let (pa, pb) = (
+            a.compute_public_key().unwrap(),
+            b.compute_public_key().unwrap(),
+        );
+        assert_eq!(
+            pa.as_ref().len(),
+            65,
+            "raw uncompressed, as WebCrypto exports"
+        );
+        let za = agreement::agree_ephemeral(
+            a,
+            &agreement::UnparsedPublicKey::new(&agreement::ECDH_P256, pb.as_ref()),
+            |z| z.to_vec(),
+        )
+        .unwrap();
+        let zb = agreement::agree_ephemeral(
+            b,
+            &agreement::UnparsedPublicKey::new(&agreement::ECDH_P256, pa.as_ref()),
+            |z| z.to_vec(),
+        )
+        .unwrap();
+        assert_eq!(
+            derive(&za, pa.as_ref(), pb.as_ref()),
+            derive(&zb, pa.as_ref(), pb.as_ref())
+        );
     }
 
     #[test]

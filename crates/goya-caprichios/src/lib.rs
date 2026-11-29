@@ -31,6 +31,8 @@ pub mod csv_caprichio;
 pub mod data_caprichio;
 pub mod data_runtime;
 pub mod deadline_caprichio;
+pub mod direct_tuning_caprichio;
+pub mod direct_tuning_runtime;
 pub mod exynos_accelerator_caprichio;
 pub mod exynos_runtime;
 pub mod face_id_caprichio;
@@ -72,6 +74,7 @@ pub mod tensor_accelerator_caprichio;
 pub mod tensor_runtime;
 pub mod touch_id_caprichio;
 pub mod webos_engine_caprichio;
+pub mod webos_service_caprichio;
 pub mod webos_tv_models;
 pub mod windows_hello_caprichio;
 

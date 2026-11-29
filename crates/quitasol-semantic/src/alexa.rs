@@ -159,7 +159,11 @@ impl AlexaInteractionModel {
             crate::push_json_string(&mut out, b);
         }
         out.push_str("],\"certification\":{\"child_directed\":");
-        out.push_str(if self.certification.child_directed { "true" } else { "false" });
+        out.push_str(if self.certification.child_directed {
+            "true"
+        } else {
+            "false"
+        });
         out.push_str(",\"policy_note\":");
         crate::push_json_string(&mut out, &self.certification.policy_note);
         out.push_str(",\"invocation_name\":");
@@ -298,7 +302,7 @@ mod tests {
         assert_eq!(intent.builtin, None);
     }
 
-const CERT_SCENE: &str = r#"@ontology app {
+    const CERT_SCENE: &str = r#"@ontology app {
     @cell root {
         id: "element.root";
         extent: (800, 600, 0);
@@ -329,7 +333,7 @@ const CERT_SCENE: &str = r#"@ontology app {
     }
 }"#;
 
-const TRANSPORT_SCENE: &str = r#"@ontology app {
+    const TRANSPORT_SCENE: &str = r#"@ontology app {
     @cell root {
         id: "element.root";
         extent: (800, 600, 0);
@@ -366,7 +370,9 @@ const TRANSPORT_SCENE: &str = r#"@ontology app {
             .expect("model emits");
         let intent = &model.intents[0];
         assert_eq!(intent.builtin, Some("AMAZON.PauseIntent"));
-        assert!(model.builtins_used.contains(&"AMAZON.PauseIntent".to_owned()));
+        assert!(model
+            .builtins_used
+            .contains(&"AMAZON.PauseIntent".to_owned()));
     }
 
     #[test]
@@ -394,5 +400,4 @@ const TRANSPORT_SCENE: &str = r#"@ontology app {
         assert!(json.contains("\"type\":\"AMAZON.SearchQuery\""));
         assert!(json.contains("\"child_directed\":false"));
     }
-
 }

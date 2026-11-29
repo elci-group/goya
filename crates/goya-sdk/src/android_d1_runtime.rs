@@ -177,12 +177,11 @@ pub(crate) fn emit_for_parsed(
         out.push_str("            ");
         out.push_str(&kotlin_string(id));
         out.push_str(&format!(" -> action{action_index}(inputs)\n"));
-        generated_action_ranges.push((
-            id.clone(),
-            SourceRange { start: 0, end: 0 },
-        ));
+        generated_action_ranges.push((id.clone(), SourceRange { start: 0, end: 0 }));
         let generated_start = funcs.len();
-        funcs.push_str(&format!("    private fun action{action_index}(inputs: Map<String, Value>): DispatchResult {{\n"));
+        funcs.push_str(&format!(
+            "    private fun action{action_index}(inputs: Map<String, Value>): DispatchResult {{\n"
+        ));
         let input_types = i
             .inputs
             .iter()

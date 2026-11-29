@@ -37,8 +37,8 @@ use crate::focus::{self, Direction, FocusElement, FocusSuccessors};
 use crate::live::{self, Lowered, Presence, StateKey};
 use crate::traps;
 use goya_lang::{
-    layout, parse_strict_gssh3_live, parse_strict_gssh4_live, Frame, InteractionValue,
-    ParsedScene, PlatformUse, RectMp, SceneCell, SourceRange,
+    layout, parse_strict_gssh3_live, parse_strict_gssh4_live, Frame, InteractionValue, ParsedScene,
+    PlatformUse, RectMp, SceneCell, SourceRange,
 };
 
 pub const CONTRACT: &str = "arachnid.ontology/0.0.1";
@@ -111,6 +111,9 @@ pub struct Ontology {
     pub colour_group: Vec<Option<goya_lang::ColourGroup>>,
     /// The node drawn with `sky: local`, if any (at most one).
     pub sky: Option<usize>,
+    /// `contrast-sky` per frame node, inherited from the declaring subtree
+    /// root; text nodes under it take their ink from the runtime resolver.
+    pub contrast_sky: Vec<bool>,
     pub motion: crate::motion::Motion,
     /// Focus slots: the buttons stacked on each slot, by focus id. Graph
     /// ids are slot ids.
@@ -177,26 +180,50 @@ fn overlap(a: &RectMp, b: &RectMp) -> bool {
 /// Admit `source` as a webOS ontology. A platform-scoped source must satisfy
 /// GSSH/4 live and every webOS exception before lowering.
 pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
-    let parsed = parse_strict_gssh3_live(source).or_else(|error| {
-        if error.code == "GY-E1015" {
-            parse_strict_gssh4_live(source)
-        } else {
-            Err(error)
-        }
-    }).map_err(|e| {
-        vec![Diagnostic::new(Code::SourceRejected, format!("{}: {}", e.code, e)).at(Some(e.range))]
-    })?;
-    for rule in parsed.declarations.platform_exceptions.iter().filter(|rule| rule.platform == "webos") {
-        let implemented = match (rule.feature.as_str(), rule.use_kind, rule.options.as_slice()) {
+    let parsed = parse_strict_gssh3_live(source)
+        .or_else(|error| {
+            if error.code == "GY-E1015" {
+                parse_strict_gssh4_live(source)
+            } else {
+                Err(error)
+            }
+        })
+        .map_err(|e| {
+            vec![
+                Diagnostic::new(Code::SourceRejected, format!("{}: {}", e.code, e))
+                    .at(Some(e.range)),
+            ]
+        })?;
+    for rule in parsed
+        .declarations
+        .platform_exceptions
+        .iter()
+        .filter(|rule| rule.platform == "webos")
+    {
+        let implemented = match (
+            rule.feature.as_str(),
+            rule.use_kind,
+            rule.options.as_slice(),
+        ) {
             ("media.playback", PlatformUse::OnlyUse, [option]) if option == "html.video" => true,
-            ("desktop.link", PlatformUse::MustUse, [option]) if option == "goya.lanlink/0" =>
-                parsed.declarations.links.iter().any(|link| link.protocol == "goya.lanlink/0"),
+            ("desktop.link", PlatformUse::MustUse, [option]) if option == "goya.lanlink/0" => {
+                parsed
+                    .declarations
+                    .links
+                    .iter()
+                    .any(|link| link.protocol == "goya.lanlink/0")
+            }
             _ => false,
         };
         if !implemented {
-            return Err(vec![Diagnostic::new(Code::SourceRejected,
-                format!("GY-E1016: webOS cannot satisfy platform exception '{}' ({:?})", rule.feature, rule.use_kind))
-                .at(Some(rule.range))]);
+            return Err(vec![Diagnostic::new(
+                Code::SourceRejected,
+                format!(
+                    "GY-E1016: webOS cannot satisfy platform exception '{}' ({:?})",
+                    rule.feature, rule.use_kind
+                ),
+            )
+            .at(Some(rule.range))]);
         }
     }
     let mut diags = Vec::new();
@@ -334,19 +361,34 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
     let remote_digit: Vec<_> = cells.iter().map(|cell| cell.remote_digit).collect();
     for (node, digit) in remote_digit.iter().enumerate() {
         if digit.is_some() && !actionable.iter().any(|button| button.node == node) {
-            diags.push(Diagnostic::new(Code::HostContract, "remote-digit requires a button"));
+            diags.push(Diagnostic::new(
+                Code::HostContract,
+                "remote-digit requires a button",
+            ));
         }
     }
     let remote_colour: Vec<_> = cells.iter().map(|cell| cell.remote_colour).collect();
     for (node, colour) in remote_colour.iter().enumerate() {
         if colour.is_some() && !actionable.iter().any(|button| button.node == node) {
-            diags.push(Diagnostic::new(Code::HostContract, "remote-colour requires a button"));
+            diags.push(Diagnostic::new(
+                Code::HostContract,
+                "remote-colour requires a button",
+            ));
         }
     }
     let colour_group: Vec<_> = cells.iter().map(|cell| cell.colour_group.clone()).collect();
-    let skies: Vec<usize> = (0..cells.len()).filter(|&i| cells[i].sky.is_some()).collect();
+    let mut contrast_sky = vec![false; cells.len()];
+    for i in 0..cells.len() {
+        contrast_sky[i] = cells[i].contrast_sky || parents[i].map_or(false, |p| contrast_sky[p]);
+    }
+    let skies: Vec<usize> = (0..cells.len())
+        .filter(|&i| cells[i].sky.is_some())
+        .collect();
     if skies.len() > 1 {
-        diags.push(Diagnostic::new(Code::HostContract, "a scene draws at most one sky"));
+        diags.push(Diagnostic::new(
+            Code::HostContract,
+            "a scene draws at most one sky",
+        ));
     }
     let sky = skies.first().copied();
     let mut presence = Presence::from_cells(&cells, &parents);
@@ -427,7 +469,10 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
     if stacked {
         // Every slot is always occupied (check_slots), so the set of
         // focusable controls never changes: one configuration.
-        distinct.push((presence_of(&initial_signature), "every reachable state".into()));
+        distinct.push((
+            presence_of(&initial_signature),
+            "every reachable state".into(),
+        ));
     }
     presence.for_each_signature(|sig| {
         if stacked {
@@ -480,7 +525,10 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
     let slot_elements: Vec<FocusElement> = slots
         .iter()
         .enumerate()
-        .map(|(i, s)| FocusElement { id: i as u32, ..focus[s[0] as usize] })
+        .map(|(i, s)| FocusElement {
+            id: i as u32,
+            ..focus[s[0] as usize]
+        })
         .collect();
     let mut configurations = Vec::new();
     let mut reported_digits = std::collections::BTreeSet::new();
@@ -502,9 +550,13 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
             if let Some(digit) = remote_digit[button.node] {
                 if let Some(other) = digits[usize::from(digit)].replace(button.name.as_str()) {
                     if reported_digits.insert((digit, other, button.name.as_str())) {
-                        diags.push(Diagnostic::new(Code::HostContract, format!(
-                            "buttons {other} and {} share remote digit {digit}{suffix}", button.name
-                        )));
+                        diags.push(Diagnostic::new(
+                            Code::HostContract,
+                            format!(
+                                "buttons {other} and {} share remote digit {digit}{suffix}",
+                                button.name
+                            ),
+                        ));
                     }
                 }
             }
@@ -514,11 +566,13 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
         // group in the same configuration.
         for button in &present {
             if let Some(colour) = remote_colour[button.node] {
-                if let Some(member) = present
-                    .iter()
-                    .find(|m| colour_group[m.node].as_ref().is_some_and(|g| g.colour == Some(colour) || g.dealt()))
-                {
-                    if reported_colours.insert((colour, member.name.as_str(), button.name.as_str())) {
+                if let Some(member) = present.iter().find(|m| {
+                    colour_group[m.node]
+                        .as_ref()
+                        .is_some_and(|g| g.colour == Some(colour) || g.dealt())
+                }) {
+                    if reported_colours.insert((colour, member.name.as_str(), button.name.as_str()))
+                    {
                         diags.push(Diagnostic::new(Code::HostContract, format!(
                             "button {} claims the {} key while {} is in the {} colour group{suffix}",
                             button.name, colour.as_str(), member.name, colour.as_str()
@@ -531,9 +585,14 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
             if let Some(colour) = remote_colour[button.node] {
                 if let Some(other) = colours.insert(colour, button.name.as_str()) {
                     if reported_colours.insert((colour, other, button.name.as_str())) {
-                        diags.push(Diagnostic::new(Code::HostContract, format!(
-                            "buttons {other} and {} both claim the {} key{suffix}", button.name, colour.as_str()
-                        )));
+                        diags.push(Diagnostic::new(
+                            Code::HostContract,
+                            format!(
+                                "buttons {other} and {} both claim the {} key{suffix}",
+                                button.name,
+                                colour.as_str()
+                            ),
+                        ));
                     }
                 }
             }
@@ -571,9 +630,16 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
                     diags.push(
                         Diagnostic::new(
                             Code::FocusUnreachable,
-                            format!("button {} cannot be reached with the arrow keys{suffix}", a.name),
+                            format!(
+                                "button {} cannot be reached with the arrow keys{suffix}",
+                                a.name
+                            ),
                         )
-                        .at(range_of(&parsed, &a.name, a.authored_id.as_deref())),
+                        .at(range_of(
+                            &parsed,
+                            &a.name,
+                            a.authored_id.as_deref(),
+                        )),
                     );
                 }
             }
@@ -590,7 +656,11 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
                                 lost.join(", ")
                             ),
                         )
-                        .at(range_of(&parsed, &a.name, a.authored_id.as_deref())),
+                        .at(range_of(
+                            &parsed,
+                            &a.name,
+                            a.authored_id.as_deref(),
+                        )),
                     );
                 }
             }
@@ -617,7 +687,10 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
         if !actionable.iter().any(|a| a.name == l.trigger_button) {
             diags.push(Diagnostic::new(
                 Code::SourceRejected,
-                format!("interaction {} is triggered by {}, which is not a button", l.name, l.trigger_button),
+                format!(
+                    "interaction {} is triggered by {}, which is not a button",
+                    l.name, l.trigger_button
+                ),
             ));
         }
     }
@@ -678,6 +751,7 @@ pub fn admit(source: &str) -> Result<Ontology, Vec<Diagnostic>> {
             remote_colour,
             colour_group,
             sky,
+            contrast_sky,
             motion,
             slots,
             slot_of,
@@ -704,7 +778,10 @@ fn check_slots(
 ) -> Result<(), Vec<Diagnostic>> {
     let mut diags = Vec::new();
     for slot in slots {
-        let nodes: Vec<usize> = slot.iter().map(|&id| actionable[id as usize].node).collect();
+        let nodes: Vec<usize> = slot
+            .iter()
+            .map(|&id| actionable[id as usize].node)
+            .collect();
         let mut keys: Vec<usize> = nodes
             .iter()
             .flat_map(|&n| presence.node_conditions[n].iter().map(|c| c.key))
@@ -713,13 +790,23 @@ fn check_slots(
         keys.dedup();
         let combos = keys
             .iter()
-            .try_fold(1usize, |n, &k| n.checked_mul(presence.keys[k].reps.len().max(1)))
+            .try_fold(1usize, |n, &k| {
+                n.checked_mul(presence.keys[k].reps.len().max(1))
+            })
             .filter(|&n| n <= live::MAX_SIGNATURES);
         let first = &actionable[slot[0] as usize];
         let at = || range_of(parsed, &first.name, first.authored_id.as_deref());
         let Some(combos) = combos else {
-            diags.push(Diagnostic::new(Code::TooManyConfigurations, format!(
-                "the buttons stacked with {} depend on too many value combinations", first.name)).at(at()));
+            diags.push(
+                Diagnostic::new(
+                    Code::TooManyConfigurations,
+                    format!(
+                        "the buttons stacked with {} depend on too many value combinations",
+                        first.name
+                    ),
+                )
+                .at(at()),
+            );
             continue;
         };
         let mut sig = vec![0usize; presence.keys.len()];
@@ -729,7 +816,11 @@ fn check_slots(
                 sig[k] = c % n;
                 c /= n;
             }
-            let present: Vec<usize> = nodes.iter().copied().filter(|&n| presence.present(n, &sig)).collect();
+            let present: Vec<usize> = nodes
+                .iter()
+                .copied()
+                .filter(|&n| presence.present(n, &sig))
+                .collect();
             if present.len() != 1 {
                 let names: Vec<&str> = slot
                     .iter()
@@ -751,7 +842,11 @@ fn check_slots(
             }
         }
     }
-    if diags.is_empty() { Ok(()) } else { Err(diags) }
+    if diags.is_empty() {
+        Ok(())
+    } else {
+        Err(diags)
+    }
 }
 
 #[cfg(test)]
@@ -870,12 +965,20 @@ mod tests {
 }"#;
         let o = admit(src).unwrap_or_else(|d| panic!("{d:?}"));
         assert_eq!(o.interactions.len(), 1);
-        assert_eq!(o.interactions[0].writes, vec![("count".to_string(), "add(s[\"count\"], 1)".to_string())]);
+        assert_eq!(
+            o.interactions[0].writes,
+            vec![("count".to_string(), "add(s[\"count\"], 1)".to_string())]
+        );
         // Durable state now uses the webOS local store (D8/D11), with the
         // default-store warning because the scene names none.
-        let durable = admit(&src.replace("0 session", "0 durable")).unwrap_or_else(|d| panic!("{d:?}"));
+        let durable =
+            admit(&src.replace("0 session", "0 durable")).unwrap_or_else(|d| panic!("{d:?}"));
         assert_eq!(durable.durable_store, Some(live::WEBOS_LOCAL_STORE));
-        assert!(durable.warnings[0].contains("default webOS store"), "{:?}", durable.warnings);
+        assert!(
+            durable.warnings[0].contains("default webOS store"),
+            "{:?}",
+            durable.warnings
+        );
         let c = codes(admit(&src.replace("+ 1", "+ 9007199254740992")));
         assert_eq!(c, vec![616]);
     }
@@ -899,8 +1002,17 @@ mod tests {
     fn screens_get_one_focus_graph_per_configuration() {
         // "open" overlaps "back" geometrically, but they are never present together.
         let o = admit(SCREENS).unwrap_or_else(|d| panic!("{d:?}"));
-        assert_eq!(o.configurations.len(), 3, "screen = 0, screen = 1, any other value");
-        let by = |present: Vec<u32>| o.configurations.iter().find(|c| c.present == present).unwrap_or_else(|| panic!("{present:?}"));
+        assert_eq!(
+            o.configurations.len(),
+            3,
+            "screen = 0, screen = 1, any other value"
+        );
+        let by = |present: Vec<u32>| {
+            o.configurations
+                .iter()
+                .find(|c| c.present == present)
+                .unwrap_or_else(|| panic!("{present:?}"))
+        };
         assert_eq!(by(vec![0]).initial, Some(0));
         assert_eq!(by(vec![1, 2]).initial, Some(1));
         assert_eq!(by(vec![]).when, "screen = -1");
@@ -912,12 +1024,24 @@ mod tests {
     fn checks_run_inside_each_configuration() {
         // In screen 1 the two buttons now overlap: refused, naming the configuration.
         let src = SCREENS.replace("position_p: (0.5, 0.1, 0)", "position_p: (0.2, 0.1, 0)");
-        let Err(d) = admit(&src) else { panic!("overlap must be refused") };
-        assert!(d.iter().any(|d| d.code == Code::ActionableOverlap && d.message.contains("screen = 1")), "{d:?}");
+        let Err(d) = admit(&src) else {
+            panic!("overlap must be refused")
+        };
+        assert!(
+            d.iter()
+                .any(|d| d.code == Code::ActionableOverlap && d.message.contains("screen = 1")),
+            "{d:?}"
+        );
         // A diagonal button in screen 1 is unreachable there.
         let src = SCREENS.replace("position_p: (0.5, 0.1, 0)", "position_p: (0.5, 0.5, 0)");
-        let Err(d) = admit(&src) else { panic!("unreachable must be refused") };
-        assert!(d.iter().any(|d| d.code == Code::FocusUnreachable && d.message.contains("next")), "{d:?}");
+        let Err(d) = admit(&src) else {
+            panic!("unreachable must be refused")
+        };
+        assert!(
+            d.iter()
+                .any(|d| d.code == Code::FocusUnreachable && d.message.contains("next")),
+            "{d:?}"
+        );
     }
 
     const AMBIENT: &str = r#"@ontology app {
@@ -934,15 +1058,40 @@ mod tests {
     #[test]
     fn ambient_motion_is_admitted_and_lowered() {
         let o = admit(AMBIENT).unwrap_or_else(|d| panic!("{d:?}"));
-        let stage = o.authored_ids.iter().position(|id| id.as_deref() == Some("stage")).unwrap();
+        let stage = o
+            .authored_ids
+            .iter()
+            .position(|id| id.as_deref() == Some("stage"))
+            .unwrap();
         let d = o.motion.drift[stage].expect("stage drifts");
-        assert_eq!((d.ax, d.ay, d.period_ms, d.decorative), (7_680, 6_480, 240_000, false));
-        let thread = o.authored_ids.iter().position(|id| id.as_deref() == Some("thread")).unwrap();
+        assert_eq!(
+            (d.ax, d.ay, d.period_ms, d.decorative),
+            (7_680, 6_480, 240_000, false)
+        );
+        let thread = o
+            .authored_ids
+            .iter()
+            .position(|id| id.as_deref() == Some("thread"))
+            .unwrap();
         assert!(o.motion.drift[thread].unwrap().decorative);
         assert!(o.motion.flow[0].is_some(), "the root breathes");
         assert_eq!(o.motion.subtree_end[stage], o.frame.nodes.len());
-        let html = crate::emit::index_html(&o, &crate::appinfo::AppInfo { id: "com.example.a".into(), title: "A".into(), version: "1.0.0".into(), vendor: None }, &[]);
-        assert!(html.contains(r#"<div class="m" style="--ax:7.68px;--ay:6.48px;animation-duration:240000ms">"#), "{html}");
+        let html = crate::emit::index_html(
+            &o,
+            &crate::appinfo::AppInfo {
+                id: "com.example.a".into(),
+                title: "A".into(),
+                version: "1.0.0".into(),
+                vendor: None,
+            },
+            &[],
+        );
+        assert!(
+            html.contains(
+                r#"<div class="m" style="--ax:7.68px;--ay:6.48px;animation-duration:240000ms">"#
+            ),
+            "{html}"
+        );
         assert!(html.contains(r#"<div class="m dec""#), "{html}");
         assert!(html.contains(r#"class="g" style="background:linear-gradient(115deg,#e9eef1,#f4f1ea);animation-duration:45000ms""#), "{html}");
         assert_eq!(html.matches("<div class=\"m").count(), 2);
@@ -958,10 +1107,30 @@ mod tests {
             r#"@cell title { id: "title"; appear-s: 0.6; appear-from-p: (0, 0.05, 0);"#,
         );
         let o = admit(&src).unwrap_or_else(|d| panic!("{d:?}"));
-        let title = o.authored_ids.iter().position(|id| id.as_deref() == Some("title")).unwrap();
+        let title = o
+            .authored_ids
+            .iter()
+            .position(|id| id.as_deref() == Some("title"))
+            .unwrap();
         // 0.05 of the stage's 1080 pt height.
-        assert_eq!(o.motion.appear[title], Some(crate::motion::Appear { dx: 0, dy: 54_000, ms: 600 }));
-        let html = crate::emit::index_html(&o, &crate::appinfo::AppInfo { id: "com.example.a".into(), title: "A".into(), version: "1.0.0".into(), vendor: None }, &[]);
+        assert_eq!(
+            o.motion.appear[title],
+            Some(crate::motion::Appear {
+                dx: 0,
+                dy: 54_000,
+                ms: 600
+            })
+        );
+        let html = crate::emit::index_html(
+            &o,
+            &crate::appinfo::AppInfo {
+                id: "com.example.a".into(),
+                title: "A".into(),
+                version: "1.0.0".into(),
+                vendor: None,
+            },
+            &[],
+        );
         assert!(html.contains(&format!(r#"<div class="w a" data-appear="{title}" style="--dx:0px;--dy:54px;animation-duration:600ms">"#)), "{html}");
         // Sliding in from far above would leave the limit.
         let src = src.replace("appear-from-p: (0, 0.05, 0)", "appear-from-p: (0, -0.2, 0)");
@@ -979,14 +1148,46 @@ mod tests {
       }"#,
         );
         let o = admit(&src).unwrap_or_else(|d| panic!("{d:?}"));
-        let at = |id: &str| o.authored_ids.iter().position(|x| x.as_deref() == Some(id)).unwrap();
+        let at = |id: &str| {
+            o.authored_ids
+                .iter()
+                .position(|x| x.as_deref() == Some(id))
+                .unwrap()
+        };
         let (a, label, b) = (at("a"), at("a.label"), at("b"));
-        let html = crate::emit::index_html(&o, &crate::appinfo::AppInfo { id: "com.example.a".into(), title: "A".into(), version: "1.0.0".into(), vendor: None }, &[]);
-        assert!(html.contains(&format!(r#"<style>#n{a}.f~[data-in="{a}"]{{z-index:1}}</style>"#)), "{html}");
-        assert!(html.contains(&format!(r#"id="n{label}" class="n" data-in="{a}""#)), "{html}");
+        let html = crate::emit::index_html(
+            &o,
+            &crate::appinfo::AppInfo {
+                id: "com.example.a".into(),
+                title: "A".into(),
+                version: "1.0.0".into(),
+                vendor: None,
+            },
+            &[],
+        );
+        assert!(
+            html.contains(&format!(
+                r#"<style>#n{a}.f~[data-in="{a}"]{{z-index:1}}</style>"#
+            )),
+            "{html}"
+        );
+        assert!(
+            html.contains(&format!(r#"id="n{label}" class="n" data-in="{a}""#)),
+            "{html}"
+        );
         // Only content is marked: not the button itself, nor its neighbour.
-        assert!(!html.contains(&format!(r#"id="n{a}" class="n b" role="button" data-focus="0" data-in"#)), "{html}");
-        assert!(!html.contains(&format!(r#"id="n{b}" class="n b" role="button" data-focus="1" data-in"#)), "{html}");
+        assert!(
+            !html.contains(&format!(
+                r#"id="n{a}" class="n b" role="button" data-focus="0" data-in"#
+            )),
+            "{html}"
+        );
+        assert!(
+            !html.contains(&format!(
+                r#"id="n{b}" class="n b" role="button" data-focus="1" data-in"#
+            )),
+            "{html}"
+        );
         assert_eq!(html.matches(" data-in=").count(), 1, "one marked node");
     }
 
@@ -998,14 +1199,40 @@ mod tests {
             .replace("  @cell root {", "  @state { on: bool = true durable; }\n  @cell root {")
             .replacen("\n}", "\n  @interaction off { id: \"action.off\"; trigger: button.a.activate; class: D1; state { write on: bool; } input { } set on = false; }\n}", 1);
         let o = admit(&src).unwrap_or_else(|d| panic!("{d:?}"));
-        let html = crate::emit::index_html(&o, &crate::appinfo::AppInfo { id: "com.example.a".into(), title: "A".into(), version: "1.0.0".into(), vendor: None }, &[]);
-        assert_eq!(html.matches(r#"data-colour-group="403""#).count(), 2, "{html}");
+        let html = crate::emit::index_html(
+            &o,
+            &crate::appinfo::AppInfo {
+                id: "com.example.a".into(),
+                title: "A".into(),
+                version: "1.0.0".into(),
+                vendor: None,
+            },
+            &[],
+        );
+        assert_eq!(
+            html.matches(r#"data-colour-group="403""#).count(),
+            2,
+            "{html}"
+        );
         let js = crate::emit::app_js(&o);
-        assert!(js.contains(r#"var GROUPS = {"0":[403,null],"1":[403,["on","is",true]]};"#), "{js}");
+        assert!(
+            js.contains(r#"var GROUPS = {"0":[403,null],"1":[403,["on","is",true]]};"#),
+            "{js}"
+        );
         // A claimant and a group member of one colour cannot be present together.
-        let clash = src.replace(r#"@button b { id: "b"; colour-group: red when state.on is true;"#, r#"@button b { id: "b"; remote-colour: red;"#);
-        let Err(d) = admit(&clash) else { panic!("a claim beside a group must be refused") };
-        assert!(d.iter().any(|d| d.message.contains("claims the red key while a is in the red colour group")), "{d:?}");
+        let clash = src.replace(
+            r#"@button b { id: "b"; colour-group: red when state.on is true;"#,
+            r#"@button b { id: "b"; remote-colour: red;"#,
+        );
+        let Err(d) = admit(&clash) else {
+            panic!("a claim beside a group must be refused")
+        };
+        assert!(
+            d.iter().any(|d| d
+                .message
+                .contains("claims the red key while a is in the red colour group")),
+            "{d:?}"
+        );
     }
 
     #[test]
@@ -1015,8 +1242,14 @@ mod tests {
             r#"@cell root { id: "root"; fill: #f4f1ea; sky: local;"#,
         );
         // The title sits straight on the sky.
-        let Err(d) = admit(&src) else { panic!("uncovered text must be refused") };
-        assert!(d.iter().any(|d| d.code == Code::TextContrast && d.message.contains("title would sit on the live sky root")), "{d:?}");
+        let Err(d) = admit(&src) else {
+            panic!("uncovered text must be refused")
+        };
+        assert!(
+            d.iter().any(|d| d.code == Code::TextContrast
+                && d.message.contains("title would sit on the live sky root")),
+            "{d:?}"
+        );
         // A filled card under it, drifting with it, covers it.
         let covered = src.replace(
             r#"@cell title { id: "title"; position_p: (0.05, 0.05, 0); extent_p: (0.6, 0.1, 0);"#,
@@ -1024,7 +1257,16 @@ mod tests {
         );
         let o = admit(&covered).unwrap_or_else(|d| panic!("{d:?}"));
         assert_eq!(o.sky, Some(0));
-        let html = crate::emit::index_html(&o, &crate::appinfo::AppInfo { id: "com.example.a".into(), title: "A".into(), version: "1.0.0".into(), vendor: None }, &[]);
+        let html = crate::emit::index_html(
+            &o,
+            &crate::appinfo::AppInfo {
+                id: "com.example.a".into(),
+                title: "A".into(),
+                version: "1.0.0".into(),
+                vendor: None,
+            },
+            &[],
+        );
         assert!(html.contains(r#"<canvas class="sky" width="320" height="180" aria-hidden="true"></canvas><canvas class="sky-lights" width="1920" height="1080""#), "{html}");
         assert!(html.contains(r#"<script src="sky.js"></script>"#));
         // A card that drifts on its own while the text moves with the stage
@@ -1033,8 +1275,35 @@ mod tests {
             r#"@cell thread { id: "thread"; position_p: (0.2, 0.5, 0); extent_p: (0.5, 0.02, 0); fill: #e6dccb;"#,
             r#"@cell thread { id: "thread"; position_p: (0.04, 0.04, 0); extent_p: (0.7, 0.2, 0); fill: #e6dccb;"#,
         );
-        let Err(d) = admit(&unstable) else { panic!("a drifting card is not cover") };
-        assert!(d.iter().any(|d| d.message.contains("title would sit on the live sky root")), "{d:?}");
+        let Err(d) = admit(&unstable) else {
+            panic!("a drifting card is not cover")
+        };
+        assert!(
+            d.iter()
+                .any(|d| d.message.contains("title would sit on the live sky root")),
+            "{d:?}"
+        );
+        // contrast-sky accepts the runtime-resolved ink instead of a fill.
+        let adaptive = src.replace(
+            r#"@cell root { id: "root"; fill: #f4f1ea; sky: local;"#,
+            r#"@cell root { id: "root"; fill: #f4f1ea; sky: local; contrast-sky: on;"#,
+        );
+        let o = admit(&adaptive).unwrap_or_else(|d| panic!("{d:?}"));
+        assert!(o.contrast_sky[0]);
+        let js = crate::emit::app_js(&o);
+        assert!(js.contains("resolveInks"), "{js}");
+        let html = crate::emit::index_html(
+            &o,
+            &crate::appinfo::AppInfo {
+                id: "com.example.a".into(),
+                title: "A".into(),
+                version: "1.0.0".into(),
+                vendor: None,
+            },
+            &[],
+        );
+        // The text node wears the sky-contrast class; the resolver inks it.
+        assert!(html.contains(r#"class="n cs""#), "{html}");
     }
 
     #[test]
@@ -1048,7 +1317,10 @@ mod tests {
 
     #[test]
     fn drawn_nodes_stay_inside_the_limit_while_drifting() {
-        let src = AMBIENT.replace("position_p: (0.05, 0.05, 0); extent_p: (0.6, 0.1, 0)", "position_p: (0.0, 0.0, 0); extent_p: (0.6, 0.1, 0)");
+        let src = AMBIENT.replace(
+            "position_p: (0.05, 0.05, 0); extent_p: (0.6, 0.1, 0)",
+            "position_p: (0.0, 0.0, 0); extent_p: (0.6, 0.1, 0)",
+        );
         assert!(codes(admit(&src)).contains(&621));
         // The undrawn stage itself crosses the edge: allowed.
         assert!(admit(AMBIENT).is_ok());
@@ -1058,10 +1330,19 @@ mod tests {
     fn text_keeps_contrast_over_breathing_and_moving_backgrounds() {
         // The root breathes towards a dark blue: the title would vanish.
         let src = AMBIENT.replace("fill-to: #e9eef1", "fill-to: #203040");
-        let Err(d) = admit(&src) else { panic!("contrast must be refused") };
-        assert!(d.iter().any(|d| d.code == Code::TextContrast && d.message.contains("title")), "{d:?}");
+        let Err(d) = admit(&src) else {
+            panic!("contrast must be refused")
+        };
+        assert!(
+            d.iter()
+                .any(|d| d.code == Code::TextContrast && d.message.contains("title")),
+            "{d:?}"
+        );
         // A dark decorative thread drifting under the title is refused too.
-        let src = AMBIENT.replace("position_p: (0.2, 0.5, 0); extent_p: (0.5, 0.02, 0); fill: #e6dccb", "position_p: (0.05, 0.08, 0); extent_p: (0.5, 0.02, 0); fill: #303030");
+        let src = AMBIENT.replace(
+            "position_p: (0.2, 0.5, 0); extent_p: (0.5, 0.02, 0); fill: #e6dccb",
+            "position_p: (0.05, 0.08, 0); extent_p: (0.5, 0.02, 0); fill: #303030",
+        );
         assert!(codes(admit(&src)).contains(&622));
     }
 
@@ -1082,7 +1363,10 @@ mod tests {
         let mut sets: Vec<Vec<u32>> = o.configurations.iter().map(|c| c.present.clone()).collect();
         sets.sort();
         assert_eq!(sets, vec![vec![], vec![0], vec![0, 1], vec![0, 1, 2]]);
-        assert_eq!(o.configurations[o.initial_configuration].present, vec![0, 1]);
+        assert_eq!(
+            o.configurations[o.initial_configuration].present,
+            vec![0, 1]
+        );
         let js = crate::emit::app_js(&o);
         assert!(js.contains(r#"["rows","ge",2]"#), "{js}");
     }
@@ -1101,7 +1385,9 @@ mod tests {
         assert_eq!(errors[0].code, Code::SourceRejected);
         assert!(errors[0].message.contains("GY-E1016"));
         assert!(errors[0].range.is_some());
-        let other = source.replace("@platform webos", "@platform android_tv").replace("html.video", "unknown.player");
+        let other = source
+            .replace("@platform webos", "@platform android_tv")
+            .replace("html.video", "unknown.player");
         assert!(admit(&other).is_ok());
     }
 }

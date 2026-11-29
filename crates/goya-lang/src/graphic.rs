@@ -446,7 +446,10 @@ pub fn validate(
                     ))
                 }
             }
-            if rules[..rules.len() - 1].iter().any(|r| r.when.is_none() && !r.dealt) {
+            if rules[..rules.len() - 1]
+                .iter()
+                .any(|r| r.when.is_none() && !r.dealt)
+            {
                 return bad(format!(
                     "dimension {} has an unreachable rule after an unconditional one",
                     d.name
@@ -460,8 +463,14 @@ pub fn validate(
                             d.name
                         ));
                     }
-                    if let Some(missing) = DEALT_VALUES.iter().find(|c| !d.values.iter().any(|v| v.name == **c)) {
-                        return bad(format!("dimension {} needs a value \"{missing}\" for dealt", d.name));
+                    if let Some(missing) = DEALT_VALUES
+                        .iter()
+                        .find(|c| !d.values.iter().any(|v| v.name == **c))
+                    {
+                        return bad(format!(
+                            "dimension {} needs a value \"{missing}\" for dealt",
+                            d.name
+                        ));
                     }
                 } else if !d.values.iter().any(|v| v.name == r.value) {
                     return bad(format!("dimension {} has no value \"{}\"", d.name, r.value));

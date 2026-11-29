@@ -14,9 +14,8 @@
 
 use crate::{
     parse_strict, parse_strict_gssh2, parse_strict_gssh3, parse_strict_gssh3_live,
-    parse_strict_gssh4, parse_strict_gssh4_live, InputBinding, PlatformException,
-    InteractionType, InteractionValue, ParsedScene, SourceRange, StateDecl, StateLifetime,
-    StrictParseError,
+    parse_strict_gssh4, parse_strict_gssh4_live, InputBinding, InteractionType, InteractionValue,
+    ParsedScene, PlatformException, SourceRange, StateDecl, StateLifetime, StrictParseError,
 };
 use std::collections::BTreeMap;
 use std::ops::Deref;
@@ -312,10 +311,12 @@ fn with_origins(contract: &'static str, parsed: ParsedScene) -> SemanticHandoffV
     for entry in &parsed.entries {
         let origin = match entry.kind.as_str() {
             "cell" | "button" | "input" => entry.semantic_id.clone().map(Origin::Element),
-            "property" | "gestures" | "iden" => entry.semantic_id.clone().map(|element| Origin::Property {
-                element,
-                property: canonical_property(&entry.name),
-            }),
+            "property" | "gestures" | "iden" => {
+                entry.semantic_id.clone().map(|element| Origin::Property {
+                    element,
+                    property: canonical_property(&entry.name),
+                })
+            }
             "interaction" => entry.semantic_id.clone().map(Origin::Interaction),
             "state-key" => Some(Origin::State(entry.name.clone())),
             "binding" => entry

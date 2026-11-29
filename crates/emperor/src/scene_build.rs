@@ -43,11 +43,22 @@ fn rust_string(s: &str) -> String {
 
 fn fail(invocation: &Invocation, stages: &mut Stages, code: u8, message: String) -> Run {
     stages.push(Status::Fail, message.clone());
-    finish(invocation, code, std::mem::take(stages), format!("{message}\n"), json!({}))
+    finish(
+        invocation,
+        code,
+        std::mem::take(stages),
+        format!("{message}\n"),
+        json!({}),
+    )
 }
 
 /// Build `source` as a scene app into `out`.
-pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, desktop: Option<Value>) -> Run {
+pub(super) fn build_scene(
+    invocation: &Invocation,
+    source: &str,
+    out: &Path,
+    desktop: Option<Value>,
+) -> Run {
     let mut stages = Stages::new();
     let handoff = match goya_lang::handoff::admit_v4(source) {
         Err(e) if e.code == "GY-E1012" => goya_lang::handoff::admit_v4_live(source),
@@ -55,7 +66,17 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
     };
     let handoff = match handoff {
         Ok(h) => h,
-        Err(e) => return fail(invocation, &mut stages, 1, format!("EMP-SCENE {}: {e} (bytes {}..{})", e.code, e.range.start, e.range.end)),
+        Err(e) => {
+            return fail(
+                invocation,
+                &mut stages,
+                1,
+                format!(
+                    "EMP-SCENE {}: {e} (bytes {}..{})",
+                    e.code, e.range.start, e.range.end
+                ),
+            )
+        }
     };
     let parsed = handoff.parsed();
     stages.push(Status::Pass, format!("admitted as {}", handoff.contract()));
@@ -67,40 +88,124 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
         .flat_map(|(d, _)| d)
         .find(|d| d.lifetime == StateLifetime::Host)
         .map(|d| (format!("host state '{}'", d.key), d.range))
-        .or_else(|| parsed.entries.iter().find(|e| e.kind == "link").map(|e| ("@link".to_owned(), e.range)))
-        .or_else(|| parsed.entries.iter().find(|e| e.kind == "apps").map(|e| ("@apps".to_owned(), e.range)))
-        .or_else(|| parsed.entries.iter().find(|e| e.kind == "property" && e.name.replace('-', "_") == "remote_colour").map(|e| ("remote-colour".to_owned(), e.range)))
-        .or_else(|| parsed.entries.iter().find(|e| e.kind == "property" && e.name.replace('-', "_") == "colour_group").map(|e| ("colour-group".to_owned(), e.range)))
-        .or_else(|| parsed.entries.iter().find(|e| e.kind == "property" && e.name == "sky").map(|e| ("sky".to_owned(), e.range)))
-        .or_else(|| parsed.entries.iter().find(|e| e.kind == "property" && e.name.replace('-', "_") == "image_from").map(|e| ("image-from".to_owned(), e.range)))
         .or_else(|| {
-            parsed.scene.interactions.iter().find(|i| i.class == goya_lang::InteractionClass::D2).map(|i| {
-                let range = parsed.entries.iter().find(|e| e.kind == "interaction" && e.name == i.name).map_or(goya_lang::SourceRange { start: 0, end: 0 }, |e| e.range);
-                (format!("D2 interaction {}", i.name), range)
-            })
+            parsed
+                .entries
+                .iter()
+                .find(|e| e.kind == "link")
+                .map(|e| ("@link".to_owned(), e.range))
+        })
+        .or_else(|| {
+            parsed
+                .entries
+                .iter()
+                .find(|e| e.kind == "apps")
+                .map(|e| ("@apps".to_owned(), e.range))
+        })
+        .or_else(|| {
+            parsed
+                .entries
+                .iter()
+                .find(|e| e.kind == "property" && e.name.replace('-', "_") == "remote_colour")
+                .map(|e| ("remote-colour".to_owned(), e.range))
+        })
+        .or_else(|| {
+            parsed
+                .entries
+                .iter()
+                .find(|e| e.kind == "property" && e.name.replace('-', "_") == "colour_group")
+                .map(|e| ("colour-group".to_owned(), e.range))
+        })
+        .or_else(|| {
+            parsed
+                .entries
+                .iter()
+                .find(|e| e.kind == "property" && e.name == "sky")
+                .map(|e| ("sky".to_owned(), e.range))
+        })
+        .or_else(|| {
+            parsed
+                .entries
+                .iter()
+                .find(|e| e.kind == "property" && e.name.replace('-', "_") == "image_from")
+                .map(|e| ("image-from".to_owned(), e.range))
+        })
+        .or_else(|| {
+            parsed
+                .scene
+                .interactions
+                .iter()
+                .find(|i| i.class == goya_lang::InteractionClass::D2)
+                .map(|i| {
+                    let range = parsed
+                        .entries
+                        .iter()
+                        .find(|e| e.kind == "interaction" && e.name == i.name)
+                        .map_or(goya_lang::SourceRange { start: 0, end: 0 }, |e| e.range);
+                    (format!("D2 interaction {}", i.name), range)
+                })
         });
     if let Some((what, range)) = refusal {
         return fail(invocation, &mut stages, 1, format!("EMP-SCENE: {what} needs Linux platform services Emperor does not have yet (bytes {}..{})", range.start, range.end));
     }
     if let Err(e) = goya_lang::compile_d1_interactions(&parsed.scene) {
-        return fail(invocation, &mut stages, 1, format!("EMP-SCENE: interactions: {e}"));
+        return fail(
+            invocation,
+            &mut stages,
+            1,
+            format!("EMP-SCENE: interactions: {e}"),
+        );
     }
-    stages.push(Status::Pass, format!("{} D1 interactions compiled by the canonical compiler", parsed.scene.interactions.len()));
+    stages.push(
+        Status::Pass,
+        format!(
+            "{} D1 interactions compiled by the canonical compiler",
+            parsed.scene.interactions.len()
+        ),
+    );
 
     // Durable store (D11).
-    let durable = parsed.declarations.state.iter().flat_map(|(d, _)| d).any(|d| d.lifetime == StateLifetime::Durable);
+    let durable = parsed
+        .declarations
+        .state
+        .iter()
+        .flat_map(|(d, _)| d)
+        .any(|d| d.lifetime == StateLifetime::Durable);
     let mut warnings = Vec::new();
     if durable {
         use goya_caprichios::state_persistence::{resolve, Declaration, Platform};
-        let declaration = parsed.declarations.persistence_cache_targets.as_ref().map(|t| Declaration { cache_targets: t.clone() });
+        let declaration = parsed
+            .declarations
+            .persistence_cache_targets
+            .as_ref()
+            .map(|t| Declaration {
+                cache_targets: t.clone(),
+            });
         match resolve(declaration.as_ref(), Platform::Linux) {
             Ok(r) if r.adapter == LINUX_LOCAL_STORE => {
                 if r.defaulted {
                     warnings.push(format!("warning: durable state uses the default Linux store {LINUX_LOCAL_STORE}; name it in @persistence to make the choice explicit (decision D11)"));
                 }
             }
-            Ok(r) => return fail(invocation, &mut stages, 1, format!("EMP-SCENE: durable store {} is not implemented; use {LINUX_LOCAL_STORE}", r.adapter)),
-            Err(e) => return fail(invocation, &mut stages, 1, format!("EMP-SCENE: no Linux durable store: {e:?}")),
+            Ok(r) => {
+                return fail(
+                    invocation,
+                    &mut stages,
+                    1,
+                    format!(
+                        "EMP-SCENE: durable store {} is not implemented; use {LINUX_LOCAL_STORE}",
+                        r.adapter
+                    ),
+                )
+            }
+            Err(e) => {
+                return fail(
+                    invocation,
+                    &mut stages,
+                    1,
+                    format!("EMP-SCENE: no Linux durable store: {e:?}"),
+                )
+            }
         }
         stages.push(Status::Pass, format!("durable state in {LINUX_LOCAL_STORE} ($XDG_STATE_HOME/goya/{}.json, the only file the App writes)", parsed.scene.name));
     }
@@ -114,15 +219,32 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
     for g in &parsed.declarations.graphics {
         let compiled = match goya_scene_graphics::compile(&parsed.scene.name, g) {
             Ok(c) => c,
-            Err(why) => return fail(invocation, &mut stages, 1, format!("EMP-SCENE: @graphic {}: {why}", g.name)),
+            Err(why) => {
+                return fail(
+                    invocation,
+                    &mut stages,
+                    1,
+                    format!("EMP-SCENE: @graphic {}: {why}", g.name),
+                )
+            }
         };
         let file = out.join("graphics").join(format!("{}.gvi", compiled.name));
         if let Err(e) = fs::write(&file, &compiled.bytes) {
             return fail(invocation, &mut stages, 2, format!("EMP-TOOLCHAIN: {e}"));
         }
-        let binding: Vec<String> = (0..32).map(|k| format!("0x{}", &compiled.binding[2 * k..2 * k + 2])).collect();
-        let radices: Vec<String> = compiled.dims.iter().map(|d| d.1.len().to_string()).collect();
-        let steps: Vec<String> = compiled.dims.iter().map(|d| d.2.unwrap_or(0).to_string()).collect();
+        let binding: Vec<String> = (0..32)
+            .map(|k| format!("0x{}", &compiled.binding[2 * k..2 * k + 2]))
+            .collect();
+        let radices: Vec<String> = compiled
+            .dims
+            .iter()
+            .map(|d| d.1.len().to_string())
+            .collect();
+        let steps: Vec<String> = compiled
+            .dims
+            .iter()
+            .map(|d| d.2.unwrap_or(0).to_string())
+            .collect();
         let absolute = fs::canonicalize(&file).unwrap_or(file.clone());
         graphic_specs.push(format!(
             "emperor_runtime::scene::GraphicSpec {{ name: {}, bytes: include_bytes!({}), binding: [{}], radices: &[{}], steps_ms: &[{}] }}",
@@ -139,13 +261,26 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
         }));
     }
     if !graphic_specs.is_empty() {
-        stages.push(Status::Pass, format!("{} @graphic compiled to GY-GVI/0 and verified by the reference decoder", graphic_specs.len()));
+        stages.push(
+            Status::Pass,
+            format!(
+                "{} @graphic compiled to GY-GVI/0 and verified by the reference decoder",
+                graphic_specs.len()
+            ),
+        );
     }
 
     // Font, embedded.
     let font = match fs::read(FONT) {
         Ok(f) => f,
-        Err(e) => return fail(invocation, &mut stages, 2, format!("EMP-TOOLCHAIN: font {FONT}: {e}")),
+        Err(e) => {
+            return fail(
+                invocation,
+                &mut stages,
+                2,
+                format!("EMP-TOOLCHAIN: font {FONT}: {e}"),
+            )
+        }
     };
     let font_path = out.join("font.ttf");
     if let Err(e) = fs::write(&font_path, &font) {
@@ -173,7 +308,17 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
     let target_dir = out.join("target");
     let mut command = Command::new("cargo");
     command
-        .args(["build", "-p", "emperor-runtime", "--bin", "emperor-scene-app", "--features", "scene", "--offline", "--target-dir"])
+        .args([
+            "build",
+            "-p",
+            "emperor-runtime",
+            "--bin",
+            "emperor-scene-app",
+            "--features",
+            "scene",
+            "--offline",
+            "--target-dir",
+        ])
         .arg(&target_dir)
         .current_dir(super::workspace_root())
         .env("EMPEROR_EMBED", &embed_path)
@@ -189,12 +334,38 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
         Ok(o) if o.status.success() => {}
         Ok(o) => {
             let err = String::from_utf8_lossy(&o.stderr);
-            let tail: String = err.lines().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
-            return fail(invocation, &mut stages, 2, format!("EMP-TOOLCHAIN: cargo build failed: {tail}"));
+            let tail: String = err
+                .lines()
+                .rev()
+                .take(12)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join("\n");
+            return fail(
+                invocation,
+                &mut stages,
+                2,
+                format!("EMP-TOOLCHAIN: cargo build failed: {tail}"),
+            );
         }
-        Err(e) => return fail(invocation, &mut stages, 2, format!("EMP-TOOLCHAIN: could not start cargo: {e}")),
+        Err(e) => {
+            return fail(
+                invocation,
+                &mut stages,
+                2,
+                format!("EMP-TOOLCHAIN: could not start cargo: {e}"),
+            )
+        }
     }
-    let produced = target_dir.join(if invocation.release { "release" } else { "debug" }).join("emperor-scene-app");
+    let produced = target_dir
+        .join(if invocation.release {
+            "release"
+        } else {
+            "debug"
+        })
+        .join("emperor-scene-app");
     let app = out.join("App");
     if let Err(e) = fs::copy(&produced, &app) {
         return fail(invocation, &mut stages, 2, format!("EMP-TOOLCHAIN: {e}"));
@@ -203,7 +374,10 @@ pub(super) fn build_scene(invocation: &Invocation, source: &str, out: &Path, des
     stages.push(Status::Pass, "rustc produced the scene App ELF".to_owned());
     let text = format!(
         "{}built {} ({}), scene runtime {}\n",
-        warnings.iter().map(|w| format!("{w}\n")).collect::<String>(),
+        warnings
+            .iter()
+            .map(|w| format!("{w}\n"))
+            .collect::<String>(),
         app.display(),
         hex(&Sha256::digest(&app_bytes)),
         emperor_runtime_contract()

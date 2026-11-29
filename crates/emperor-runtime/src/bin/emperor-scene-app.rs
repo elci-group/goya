@@ -12,7 +12,7 @@
 
 #![forbid(unsafe_code)]
 
-use emperor_runtime::scene::{Scene, SceneSpec, A11y};
+use emperor_runtime::scene::{A11y, Scene, SceneSpec};
 use std::process::ExitCode;
 
 include!(concat!(env!("OUT_DIR"), "/embed.rs"));
@@ -27,7 +27,10 @@ fn size(args: &[String]) -> (u32, u32) {
 }
 
 fn arg<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
 }
 
 fn script(scene: &mut Scene, keys: &str) {
@@ -67,18 +70,29 @@ fn main() -> ExitCode {
         let state: Vec<String> = scene
             .state()
             .iter()
-            .map(|(k, v)| format!("{}: {}", json_string(k), match v {
-                goya_executable::D1Value::Int(i) => i.to_string(),
-                goya_executable::D1Value::Text(t) => json_string(t),
-                goya_executable::D1Value::Bool(b) => b.to_string(),
-            }))
+            .map(|(k, v)| {
+                format!(
+                    "{}: {}",
+                    json_string(k),
+                    match v {
+                        goya_executable::D1Value::Int(i) => i.to_string(),
+                        goya_executable::D1Value::Text(t) => json_string(t),
+                        goya_executable::D1Value::Bool(b) => b.to_string(),
+                    }
+                )
+            })
             .collect();
         println!(
             "{{\"contract\": \"{}\", \"state\": {{{}}}, \"announcement\": {}, \"errors\": [{}]}}",
             emperor_runtime::scene::CONTRACT,
             state.join(", "),
             json_string(&scene.last_announcement),
-            scene.errors.iter().map(|e| json_string(e)).collect::<Vec<_>>().join(", ")
+            scene
+                .errors
+                .iter()
+                .map(|e| json_string(e))
+                .collect::<Vec<_>>()
+                .join(", ")
         );
         return ExitCode::SUCCESS;
     }
@@ -104,7 +118,15 @@ fn main() -> ExitCode {
         }
         let tree = scene.accessibility();
         for (id, node) in &tree.nodes {
-            println!("{:>20} {:?} name={:?} description={:?} value={:?} live={:?}", id.0, node.role(), node.name(), node.description(), node.value(), node.live());
+            println!(
+                "{:>20} {:?} name={:?} description={:?} value={:?} live={:?}",
+                id.0,
+                node.role(),
+                node.name(),
+                node.description(),
+                node.value(),
+                node.live()
+            );
         }
         return ExitCode::SUCCESS;
     }
@@ -138,7 +160,9 @@ fn live(mut scene: Scene, title: &str) -> ExitCode {
                 PlatformEvent::KeySpecial(KeySpecial::ArrowRight) => scene.move_focus(1, 0),
                 PlatformEvent::KeySpecial(KeySpecial::ArrowUp) => scene.move_focus(0, -1),
                 PlatformEvent::KeySpecial(KeySpecial::ArrowDown) => scene.move_focus(0, 1),
-                PlatformEvent::KeyChar('\n') | PlatformEvent::KeyChar(' ') => scene.activate_focused(),
+                PlatformEvent::KeyChar('\n') | PlatformEvent::KeyChar(' ') => {
+                    scene.activate_focused()
+                }
                 PlatformEvent::KeyChar(c @ '0'..='9') => scene.press_digit(c as u8 - b'0'),
                 PlatformEvent::CloseRequested => return ExitCode::SUCCESS,
                 _ => {}
@@ -163,7 +187,10 @@ fn live(mut scene: Scene, title: &str) -> ExitCode {
             let (ww, wh) = window.size();
             scene.resize(ww.max(1) as u32, wh.max(1) as u32);
             let frame = scene.render();
-            if window.present_rgba(frame.data(), frame.width(), frame.height()).is_ok() {
+            if window
+                .present_rgba(frame.data(), frame.width(), frame.height())
+                .is_ok()
+            {
                 dirty = false;
                 a11y.update(&scene);
             }

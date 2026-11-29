@@ -39,12 +39,16 @@ pub const DEFAULT_READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Bad bytes on the wire are INVALID_TENSOR (mirrors the loopback
 /// reference `handle_frame` mapping).
 fn wire_error(reason: &str) -> TypedError {
-    TypedError::InvalidTensor { reason: reason.to_string() }
+    TypedError::InvalidTensor {
+        reason: reason.to_string(),
+    }
 }
 
 /// The stream itself failed; that is PEER_LOST, not a message-content error.
 fn io_error(e: std::io::Error) -> TypedError {
-    TypedError::Internal { reason: format!("io: {e}") }
+    TypedError::Internal {
+        reason: format!("io: {e}"),
+    }
 }
 
 /// Read exactly one framed message from `stream` with bounded allocation.
@@ -75,8 +79,8 @@ pub fn read_frame_bounded(mut stream: &UnixStream) -> Result<Vec<u8>, TypedError
 /// Write one framed message (length prefix + payload) to `stream`.
 pub fn write_frame(mut stream: &UnixStream, payload: &[u8]) -> Result<(), TypedError> {
     use std::io::Write;
-    let frame = encode_frame(payload).map_err(|_| {
-        TypedError::Internal { reason: "payload exceeds framing cap".into() }
+    let frame = encode_frame(payload).map_err(|_| TypedError::Internal {
+        reason: "payload exceeds framing cap".into(),
     })?;
     stream.write_all(&frame).map_err(io_error)
 }
@@ -160,8 +164,7 @@ impl Server {
             };
             // Validate framing before dispatch (mirrors handle_frame):
             // an undecodable frame closes the connection with a typed error.
-            let (payload, _) =
-                decode_frame(&frame).map_err(|_| wire_error("bad frame"))?;
+            let (payload, _) = decode_frame(&frame).map_err(|_| wire_error("bad frame"))?;
             let _ = payload;
             // The handler receives the full framed bytes (prefix included),
             // exactly the shape loopback's handle_frame consumes.
@@ -186,10 +189,12 @@ impl Server {
                         timing_us: [0, 0, 0],
                     };
                     let mut buf = Vec::new();
-                    codec::encode_response(&mut buf, &resp)
-                        .map_err(|_| TypedError::Internal { reason: "encode".into() })?;
-                    encode_frame(&buf)
-                        .map_err(|_| TypedError::Internal { reason: "frame".into() })?
+                    codec::encode_response(&mut buf, &resp).map_err(|_| TypedError::Internal {
+                        reason: "encode".into(),
+                    })?;
+                    encode_frame(&buf).map_err(|_| TypedError::Internal {
+                        reason: "frame".into(),
+                    })?
                 }
             };
             use std::io::Write;
@@ -239,14 +244,14 @@ impl Client {
     /// the request's `lease_id` field is what the provider validates.
     pub fn call(&mut self, request: &Request) -> Result<Response, TypedError> {
         let mut payload = Vec::new();
-        codec::encode_request(&mut payload, request)
-            .map_err(|_| TypedError::Internal { reason: "encode".into() })?;
+        codec::encode_request(&mut payload, request).map_err(|_| TypedError::Internal {
+            reason: "encode".into(),
+        })?;
         write_frame(&self.stream, &payload)?;
         let frame = read_frame_bounded(&self.stream)?;
-        let (payload, _) =
-            decode_frame(&frame).map_err(|_| wire_error("bad response frame"))?;
-        let (resp, _) = codec::decode_response(payload)
-            .map_err(|_| wire_error("bad response encoding"))?;
+        let (payload, _) = decode_frame(&frame).map_err(|_| wire_error("bad response frame"))?;
+        let (resp, _) =
+            codec::decode_response(payload).map_err(|_| wire_error("bad response encoding"))?;
         Ok(resp)
     }
 
@@ -278,7 +283,11 @@ mod tests {
     #[test]
     fn oversized_declared_length_closes_connection_without_allocation() {
         let path = temp_socket_path("oversize");
-        let lease = Lease { lease_id: 1, epoch: 1, expiry_ms: 10_000 };
+        let lease = Lease {
+            lease_id: 1,
+            epoch: 1,
+            expiry_ms: 10_000,
+        };
         let server = Server::bind(&path, lease).unwrap();
         let path = server.path().to_path_buf();
         std::thread::spawn(move || {
@@ -306,12 +315,18 @@ mod tests {
     #[test]
     fn failed_handler_surfaces_typed_error_response() {
         let path = temp_socket_path("typederr");
-        let lease = Lease { lease_id: 1, epoch: 1, expiry_ms: 10_000 };
+        let lease = Lease {
+            lease_id: 1,
+            epoch: 1,
+            expiry_ms: 10_000,
+        };
         let server = Server::bind(&path, lease).unwrap();
         let path = server.path().to_path_buf();
         std::thread::spawn(move || {
             let _ = server.serve_forever(|_l, _p| {
-                Err(TypedError::PolicyDenied { reason: "no valid lease".into() })
+                Err(TypedError::PolicyDenied {
+                    reason: "no valid lease".into(),
+                })
             });
         });
         let mut client = Client::connect(&path, lease).unwrap();
@@ -326,7 +341,10 @@ mod tests {
         };
         let resp = client.call(&req).unwrap();
         assert_eq!(resp.request_id, 3);
-        assert!(matches!(resp.status, Status::Failed(TypedError::PolicyDenied { .. })));
+        assert!(matches!(
+            resp.status,
+            Status::Failed(TypedError::PolicyDenied { .. })
+        ));
         let _ = client.into_stream();
     }
 }

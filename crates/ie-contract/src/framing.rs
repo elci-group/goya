@@ -42,7 +42,10 @@ pub fn decode_frame(buf: &[u8]) -> Result<(&[u8], usize), FrameError> {
         .checked_add(len as usize)
         .ok_or(FrameError::DeclaredTooLarge(len))?;
     if buf.len() < end {
-        return Err(FrameError::IncompletePayload { declared: len, available: buf.len() - 4 });
+        return Err(FrameError::IncompletePayload {
+            declared: len,
+            available: buf.len() - 4,
+        });
     }
     Ok((&buf[4..end], end))
 }
@@ -75,14 +78,20 @@ mod tests {
         let frame = encode_frame(b"abcdef").unwrap();
         assert_eq!(
             decode_frame(&frame[..6]),
-            Err(FrameError::IncompletePayload { declared: 6, available: 2 })
+            Err(FrameError::IncompletePayload {
+                declared: 6,
+                available: 2
+            })
         );
     }
 
     #[test]
     fn exact_max_allowed_off_by_one_rejected() {
         let frame = encode_frame(&vec![0u8; MAX_MESSAGE_BYTES as usize]).unwrap();
-        assert_eq!(decode_frame(&frame).unwrap().0.len(), MAX_MESSAGE_BYTES as usize);
+        assert_eq!(
+            decode_frame(&frame).unwrap().0.len(),
+            MAX_MESSAGE_BYTES as usize
+        );
         assert!(encode_frame(&vec![0u8; MAX_MESSAGE_BYTES as usize + 1]).is_err());
     }
 }

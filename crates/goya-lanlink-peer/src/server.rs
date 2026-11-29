@@ -46,12 +46,21 @@ pub trait App: Send + 'static {
         None
     }
     /// A scene-declared act.
-    fn act(&mut self, _presentation_id: Option<&str>, name: &str, _arg: Option<&str>) -> DesktopMessage {
-        DesktopMessage::Refused { reason: format!("this peer has no act {name}") }
+    fn act(
+        &mut self,
+        _presentation_id: Option<&str>,
+        name: &str,
+        _arg: Option<&str>,
+    ) -> DesktopMessage {
+        DesktopMessage::Refused {
+            reason: format!("this peer has no act {name}"),
+        }
     }
     /// A decision on a presentation.
     fn decide(&mut self, _decision: Decide) -> DesktopMessage {
-        DesktopMessage::Refused { reason: "this peer takes no decisions".into() }
+        DesktopMessage::Refused {
+            reason: "this peer takes no decisions".into(),
+        }
     }
 }
 
@@ -88,11 +97,21 @@ pub struct Response {
 
 impl Response {
     fn json(body: Vec<u8>) -> Self {
-        Response { status: 200, content_type: "application/json", headers: vec![], body }
+        Response {
+            status: 200,
+            content_type: "application/json",
+            headers: vec![],
+            body,
+        }
     }
     fn error(status: u16, m: &str) -> Self {
         let body = serde_json::to_vec(&serde_json::json!({ "error": m })).expect("serialise");
-        Response { status, content_type: "application/json", headers: vec![], body }
+        Response {
+            status,
+            content_type: "application/json",
+            headers: vec![],
+            body,
+        }
     }
 }
 
@@ -145,7 +164,9 @@ impl<A: App> Server<A> {
 
     fn poll_confirm_file(&mut self) {
         let path = self.state_dir.join("confirm");
-        let Ok(code) = fs::read_to_string(&path) else { return };
+        let Ok(code) = fs::read_to_string(&path) else {
+            return;
+        };
         let _ = fs::remove_file(&path);
         let code = code.trim();
         match &mut self.pairing {
@@ -166,7 +187,8 @@ impl<A: App> Server<A> {
 
     fn pair_commit(&mut self, body: &[u8]) -> Result<Vec<u8>, Fail> {
         self.expire();
-        let m: PairCommit = serde_json::from_slice(body).map_err(|_| (400, "malformed commit".into()))?;
+        let m: PairCommit =
+            serde_json::from_slice(body).map_err(|_| (400, "malformed commit".into()))?;
         if m.protocol != PROTOCOL {
             return Err((400, format!("this peer speaks {PROTOCOL}")));
         }
@@ -188,9 +210,14 @@ impl<A: App> Server<A> {
             .as_ref()
             .to_vec();
         let mut id = [0u8; 16];
-        self.rng.fill(&mut id).map_err(|_| (500, "randomness failed".to_string()))?;
+        self.rng
+            .fill(&mut id)
+            .map_err(|_| (500, "randomness failed".to_string()))?;
         let pairing_id = hex(&id);
-        println!("PAIRING attempt {} of {MAX_PAIRING_ATTEMPTS} started", self.attempts);
+        println!(
+            "PAIRING attempt {} of {MAX_PAIRING_ATTEMPTS} started",
+            self.attempts
+        );
         self.pairing = Some(Pairing {
             id: pairing_id.clone(),
             created: Instant::now(),
@@ -206,19 +233,25 @@ impl<A: App> Server<A> {
             tx_ctr: 0,
             sent_fields: None,
         });
-        let reply = PairCommitReply { pairing_id, desktop_pub: B64.encode(desk_pub) };
+        let reply = PairCommitReply {
+            pairing_id,
+            desktop_pub: B64.encode(desk_pub),
+        };
         Ok(serde_json::to_vec(&reply).expect("serialise"))
     }
 
     fn pair_reveal(&mut self, body: &[u8]) -> Result<Vec<u8>, Fail> {
         self.expire();
-        let m: PairReveal = serde_json::from_slice(body).map_err(|_| (400, "malformed reveal".into()))?;
+        let m: PairReveal =
+            serde_json::from_slice(body).map_err(|_| (400, "malformed reveal".into()))?;
         let p = self
             .pairing
             .as_mut()
             .filter(|p| p.id == m.pairing_id && p.private.is_some())
             .ok_or((403, "no such pairing".to_string()))?;
-        let tv_pub = B64.decode(&m.tv_pub).map_err(|_| (400, "malformed key".to_string()))?;
+        let tv_pub = B64
+            .decode(&m.tv_pub)
+            .map_err(|_| (400, "malformed key".to_string()))?;
         if sha256(&tv_pub) != p.commitment {
             self.pairing = None;
             println!("PAIRING refused: the revealed key does not match the commitment");
@@ -240,16 +273,22 @@ impl<A: App> Server<A> {
     fn unseal(&mut self, body: &[u8]) -> Result<TvMessage, Fail> {
         self.expire();
         self.poll_confirm_file();
-        let s: Sealed = serde_json::from_slice(body).map_err(|_| (400, "malformed envelope".into()))?;
+        let s: Sealed =
+            serde_json::from_slice(body).map_err(|_| (400, "malformed envelope".into()))?;
         let p = self
             .pairing
             .as_mut()
             .filter(|p| p.id == s.pairing_id && p.derived.is_some())
             .ok_or((401, "not paired".to_string()))?;
-        if s.ctr == 0 || s.ctr.saturating_add(REPLAY_WINDOW) <= p.rx_max || p.rx_seen.contains(&s.ctr) {
+        if s.ctr == 0
+            || s.ctr.saturating_add(REPLAY_WINDOW) <= p.rx_max
+            || p.rx_seen.contains(&s.ctr)
+        {
             return Err((409, "replayed or stale message".into()));
         }
-        let ct = B64.decode(&s.ct).map_err(|_| (400, "malformed ciphertext".to_string()))?;
+        let ct = B64
+            .decode(&s.ct)
+            .map_err(|_| (400, "malformed ciphertext".to_string()))?;
         let d = p.derived.as_ref().expect("checked above");
         let plain = open(&d.tv_to_desktop, s.ctr, &aad(&p.id, MSG_PATH), &ct)
             .ok_or((401, "authentication failed".to_string()))?;
@@ -262,17 +301,27 @@ impl<A: App> Server<A> {
     }
 
     fn reply(&mut self, m: &DesktopMessage) -> Result<Response, Fail> {
-        let p = self.pairing.as_mut().ok_or((401, "not paired".to_string()))?;
+        let p = self
+            .pairing
+            .as_mut()
+            .ok_or((401, "not paired".to_string()))?;
         p.tx_ctr += 1;
         let d = p.derived.as_ref().ok_or((401, "not paired".to_string()))?;
         let plain = serde_json::to_vec(m).expect("serialise");
         let ct = seal(&d.desktop_to_tv, p.tx_ctr, &aad(&p.id, MSG_PATH), &plain);
-        let env = Sealed { pairing_id: p.id.clone(), ctr: p.tx_ctr, ct: B64.encode(ct) };
+        let env = Sealed {
+            pairing_id: p.id.clone(),
+            ctr: p.tx_ctr,
+            ct: B64.encode(ct),
+        };
         Ok(Response::json(serde_json::to_vec(&env).expect("serialise")))
     }
 
     fn seal_bytes(&mut self, bytes: &[u8]) -> Result<Response, Fail> {
-        let p = self.pairing.as_mut().ok_or((401, "not paired".to_string()))?;
+        let p = self
+            .pairing
+            .as_mut()
+            .ok_or((401, "not paired".to_string()))?;
         p.tx_ctr += 1;
         let d = p.derived.as_ref().ok_or((401, "not paired".to_string()))?;
         Ok(Response {
@@ -302,15 +351,28 @@ impl<A: App> Server<A> {
             return None;
         }
         pairing.sent_fields = Some(fields.clone());
-        Some(DesktopMessage::Fields { values: fields, notice: None })
+        Some(DesktopMessage::Fields {
+            values: fields,
+            notice: None,
+        })
     }
 }
 
 /// Answer one request. `serve` calls this for each connection; it is
 /// public so another transport, or a test, can drive the server directly.
-pub fn handle<A: App>(server: &Arc<Mutex<Server<A>>>, method: &str, path: &str, body: &[u8]) -> Response {
+pub fn handle<A: App>(
+    server: &Arc<Mutex<Server<A>>>,
+    method: &str,
+    path: &str,
+    body: &[u8],
+) -> Response {
     if method == "OPTIONS" {
-        return Response { status: 204, content_type: "text/plain", headers: vec![], body: vec![] };
+        return Response {
+            status: 204,
+            content_type: "text/plain",
+            headers: vec![],
+            body: vec![],
+        };
     }
     if method != "POST" {
         return Response::error(404, "not found");
@@ -326,7 +388,13 @@ pub fn handle<A: App>(server: &Arc<Mutex<Server<A>>>, method: &str, path: &str, 
 
 fn message<A: App>(server: &Arc<Mutex<Server<A>>>, body: &[u8]) -> Result<Response, Fail> {
     let msg = server.lock().unwrap().unseal(body)?;
-    let need_pairing = |s: &Server<A>| if s.paired() { Ok(()) } else { Err((401, "not paired".to_string())) };
+    let need_pairing = |s: &Server<A>| {
+        if s.paired() {
+            Ok(())
+        } else {
+            Err((401, "not paired".to_string()))
+        }
+    };
     match msg {
         TvMessage::Confirm => {
             let mut s = server.lock().unwrap();
@@ -368,10 +436,16 @@ fn message<A: App>(server: &Arc<Mutex<Server<A>>>, body: &[u8]) -> Result<Respon
             need_pairing(&s)?;
             match s.app.artefact(&id) {
                 Some(b) => s.seal_bytes(&b),
-                None => s.reply(&DesktopMessage::Refused { reason: "not an artefact of the current presentation".into() }),
+                None => s.reply(&DesktopMessage::Refused {
+                    reason: "not an artefact of the current presentation".into(),
+                }),
             }
         }
-        TvMessage::Act { presentation_id, name, arg } => {
+        TvMessage::Act {
+            presentation_id,
+            name,
+            arg,
+        } => {
             let mut s = server.lock().unwrap();
             need_pairing(&s)?;
             let m = s.app.act(presentation_id.as_deref(), &name, arg.as_deref());
@@ -405,7 +479,11 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Fail> {
     stream.set_read_timeout(Some(Duration::from_secs(10))).ok();
     let mut reader = BufReader::new(stream.try_clone().map_err(|_| (500, "io".to_string()))?);
     let mut line = String::new();
-    reader.by_ref().take(8192).read_line(&mut line).map_err(|_| (400, "bad request line".to_string()))?;
+    reader
+        .by_ref()
+        .take(8192)
+        .read_line(&mut line)
+        .map_err(|_| (400, "bad request line".to_string()))?;
     let mut parts = line.split_whitespace();
     let (method, path) = match (parts.next(), parts.next()) {
         (Some(m), Some(p)) => (m.to_string(), p.to_string()),
@@ -414,16 +492,25 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Fail> {
     let mut length = 0usize;
     for _ in 0..64 {
         let mut h = String::new();
-        reader.by_ref().take(8192).read_line(&mut h).map_err(|_| (400, "bad header".to_string()))?;
+        reader
+            .by_ref()
+            .take(8192)
+            .read_line(&mut h)
+            .map_err(|_| (400, "bad header".to_string()))?;
         let h = h.trim_end();
         if h.is_empty() {
             let mut body = vec![0u8; length];
-            reader.read_exact(&mut body).map_err(|_| (400, "short body".to_string()))?;
+            reader
+                .read_exact(&mut body)
+                .map_err(|_| (400, "short body".to_string()))?;
             return Ok(Request { method, path, body });
         }
         if let Some((name, value)) = h.split_once(':') {
             if name.eq_ignore_ascii_case("content-length") {
-                length = value.trim().parse().map_err(|_| (400, "bad length".to_string()))?;
+                length = value
+                    .trim()
+                    .parse()
+                    .map_err(|_| (400, "bad length".to_string()))?;
                 if length > MAX_REQUEST_BYTES {
                     return Err((413, "request too large".into()));
                 }
@@ -482,7 +569,10 @@ pub fn serve<A: App>(bind: &str, server: Server<A>) -> io::Result<()> {
 /// Hand the code read on the TV to a running server.
 pub fn confirm(state_dir: &Path, code: &str) -> io::Result<()> {
     if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "the code is six digits"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the code is six digits",
+        ));
     }
     fs::write(state_dir.join("confirm"), code)
 }
@@ -498,12 +588,22 @@ mod tests {
         fn fields(&mut self) -> BTreeMap<String, FieldValue> {
             BTreeMap::from([("n".to_string(), FieldValue::Int(self.n))])
         }
-        fn act(&mut self, presentation_id: Option<&str>, name: &str, arg: Option<&str>) -> DesktopMessage {
+        fn act(
+            &mut self,
+            presentation_id: Option<&str>,
+            name: &str,
+            arg: Option<&str>,
+        ) -> DesktopMessage {
             if name != "add" || presentation_id.is_some() {
-                return DesktopMessage::Refused { reason: "no".into() };
+                return DesktopMessage::Refused {
+                    reason: "no".into(),
+                };
             }
             self.n += arg.and_then(|a| a.parse::<i64>().ok()).unwrap_or(1);
-            DesktopMessage::Fields { values: self.fields(), notice: Some("Added".into()) }
+            DesktopMessage::Fields {
+                values: self.fields(),
+                notice: Some("Added".into()),
+            }
         }
     }
 
@@ -520,8 +620,17 @@ mod tests {
             self.send_ctr(s, m, self.tx)
         }
         fn send_ctr(&self, s: &Arc<Mutex<Server<Counter>>>, m: &TvMessage, ctr: u64) -> Response {
-            let ct = seal(&self.keys.tv_to_desktop, ctr, &aad(&self.pid, MSG_PATH), &serde_json::to_vec(m).unwrap());
-            let env = Sealed { pairing_id: self.pid.clone(), ctr, ct: B64.encode(ct) };
+            let ct = seal(
+                &self.keys.tv_to_desktop,
+                ctr,
+                &aad(&self.pid, MSG_PATH),
+                &serde_json::to_vec(m).unwrap(),
+            );
+            let env = Sealed {
+                pairing_id: self.pid.clone(),
+                ctr,
+                ct: B64.encode(ct),
+            };
             handle(s, "POST", MSG_PATH, &serde_json::to_vec(&env).unwrap())
         }
         fn ask(&mut self, s: &Arc<Mutex<Server<Counter>>>, m: &TvMessage) -> DesktopMessage {
@@ -531,18 +640,34 @@ mod tests {
         fn read(&self, r: &Response) -> DesktopMessage {
             assert_eq!(r.status, 200, "{}", String::from_utf8_lossy(&r.body));
             let env: Sealed = serde_json::from_slice(&r.body).unwrap();
-            let plain = open(&self.keys.desktop_to_tv, env.ctr, &aad(&self.pid, MSG_PATH), &B64.decode(env.ct).unwrap()).unwrap();
+            let plain = open(
+                &self.keys.desktop_to_tv,
+                env.ctr,
+                &aad(&self.pid, MSG_PATH),
+                &B64.decode(env.ct).unwrap(),
+            )
+            .unwrap();
             serde_json::from_slice(&plain).unwrap()
         }
     }
 
     fn pair(dir: &Path) -> (Arc<Mutex<Server<Counter>>>, Tv) {
-        let s = Arc::new(Mutex::new(Server::new(dir, "test confirm", Counter { n: 1 }).unwrap()));
+        let s = Arc::new(Mutex::new(
+            Server::new(dir, "test confirm", Counter { n: 1 }).unwrap(),
+        ));
         let rng = SystemRandom::new();
         let tv_key = agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &rng).unwrap();
         let tv_pub = tv_key.compute_public_key().unwrap().as_ref().to_vec();
-        let commit = PairCommit { protocol: PROTOCOL.into(), commitment: hex(&sha256(&tv_pub)) };
-        let r = handle(&s, "POST", "/lanlink/v0/pair/commit", &serde_json::to_vec(&commit).unwrap());
+        let commit = PairCommit {
+            protocol: PROTOCOL.into(),
+            commitment: hex(&sha256(&tv_pub)),
+        };
+        let r = handle(
+            &s,
+            "POST",
+            "/lanlink/v0/pair/commit",
+            &serde_json::to_vec(&commit).unwrap(),
+        );
         let reply: PairCommitReply = serde_json::from_slice(&r.body).unwrap();
         let desk_pub = B64.decode(&reply.desktop_pub).unwrap();
         let keys = agreement::agree_ephemeral(
@@ -551,13 +676,33 @@ mod tests {
             |z| derive(z, &tv_pub, &desk_pub),
         )
         .unwrap();
-        let reveal = PairReveal { pairing_id: reply.pairing_id.clone(), tv_pub: B64.encode(&tv_pub) };
-        assert_eq!(handle(&s, "POST", "/lanlink/v0/pair/reveal", &serde_json::to_vec(&reveal).unwrap()).status, 200);
-        (s, Tv { pid: reply.pairing_id, keys, tx: 0 })
+        let reveal = PairReveal {
+            pairing_id: reply.pairing_id.clone(),
+            tv_pub: B64.encode(&tv_pub),
+        };
+        assert_eq!(
+            handle(
+                &s,
+                "POST",
+                "/lanlink/v0/pair/reveal",
+                &serde_json::to_vec(&reveal).unwrap()
+            )
+            .status,
+            200
+        );
+        (
+            s,
+            Tv {
+                pid: reply.pairing_id,
+                keys,
+                tx: 0,
+            },
+        )
     }
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("goya-lanlink-peer-{name}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("goya-lanlink-peer-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }
@@ -567,23 +712,61 @@ mod tests {
         let dir = temp("flow");
         let (s, mut tv) = pair(&dir);
         let m = tv.ask(&s, &TvMessage::Confirm);
-        assert_eq!(m, DesktopMessage::Pairing { confirmed_tv: true, confirmed_desktop: false });
+        assert_eq!(
+            m,
+            DesktopMessage::Pairing {
+                confirmed_tv: true,
+                confirmed_desktop: false
+            }
+        );
         // Before the desktop confirms, an act is refused outright.
-        let act = TvMessage::Act { presentation_id: None, name: "add".into(), arg: Some("2".into()) };
+        let act = TvMessage::Act {
+            presentation_id: None,
+            name: "add".into(),
+            arg: Some("2".into()),
+        };
         assert_eq!(tv.send(&s, &act).status, 401);
-        let sas = s.lock().unwrap().pairing.as_ref().unwrap().derived.as_ref().unwrap().sas.clone();
+        let sas = s
+            .lock()
+            .unwrap()
+            .pairing
+            .as_ref()
+            .unwrap()
+            .derived
+            .as_ref()
+            .unwrap()
+            .sas
+            .clone();
         confirm(&dir, &sas).unwrap();
         // The first poll after pairing pushes the current fields.
         let m = tv.ask(&s, &TvMessage::Poll { after: None });
-        assert_eq!(m, DesktopMessage::Fields { values: BTreeMap::from([("n".into(), FieldValue::Int(1))]), notice: None });
+        assert_eq!(
+            m,
+            DesktopMessage::Fields {
+                values: BTreeMap::from([("n".into(), FieldValue::Int(1))]),
+                notice: None
+            }
+        );
         let m = tv.ask(&s, &act);
-        assert_eq!(m, DesktopMessage::Fields { values: BTreeMap::from([("n".into(), FieldValue::Int(3))]), notice: Some("Added".into()) });
+        assert_eq!(
+            m,
+            DesktopMessage::Fields {
+                values: BTreeMap::from([("n".into(), FieldValue::Int(3))]),
+                notice: Some("Added".into())
+            }
+        );
         // A replayed counter is refused.
         assert_eq!(tv.send_ctr(&s, &act, tv.tx).status, 409);
         // A value that changes on the peer side is pushed on the next poll.
         s.lock().unwrap().app().n = 10;
         let m = tv.ask(&s, &TvMessage::Poll { after: None });
-        assert_eq!(m, DesktopMessage::Fields { values: BTreeMap::from([("n".into(), FieldValue::Int(10))]), notice: None });
+        assert_eq!(
+            m,
+            DesktopMessage::Fields {
+                values: BTreeMap::from([("n".into(), FieldValue::Int(10))]),
+                notice: None
+            }
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -593,7 +776,17 @@ mod tests {
         let (s, mut tv) = pair(&dir);
         tv.ask(&s, &TvMessage::Confirm);
         confirm(&dir, "000000").unwrap();
-        let sas = s.lock().unwrap().pairing.as_ref().unwrap().derived.as_ref().unwrap().sas.clone();
+        let sas = s
+            .lock()
+            .unwrap()
+            .pairing
+            .as_ref()
+            .unwrap()
+            .derived
+            .as_ref()
+            .unwrap()
+            .sas
+            .clone();
         if sas != "000000" {
             assert_eq!(tv.send(&s, &TvMessage::Poll { after: None }).status, 401);
             assert!(!s.lock().unwrap().paired());
@@ -605,14 +798,51 @@ mod tests {
     #[test]
     fn a_reveal_must_match_its_commitment() {
         let dir = temp("commit");
-        let s = Arc::new(Mutex::new(Server::new(&dir, "x", Counter { n: 0 }).unwrap()));
-        let commit = PairCommit { protocol: PROTOCOL.into(), commitment: hex(&[7u8; 32]) };
-        let reply: PairCommitReply =
-            serde_json::from_slice(&handle(&s, "POST", "/lanlink/v0/pair/commit", &serde_json::to_vec(&commit).unwrap()).body).unwrap();
-        let reveal = PairReveal { pairing_id: reply.pairing_id, tv_pub: B64.encode([4u8; 65]) };
-        assert_eq!(handle(&s, "POST", "/lanlink/v0/pair/reveal", &serde_json::to_vec(&reveal).unwrap()).status, 403);
-        let wrong = PairCommit { protocol: "acme/1".into(), commitment: hex(&[7u8; 32]) };
-        assert_eq!(handle(&s, "POST", "/lanlink/v0/pair/commit", &serde_json::to_vec(&wrong).unwrap()).status, 400);
+        let s = Arc::new(Mutex::new(
+            Server::new(&dir, "x", Counter { n: 0 }).unwrap(),
+        ));
+        let commit = PairCommit {
+            protocol: PROTOCOL.into(),
+            commitment: hex(&[7u8; 32]),
+        };
+        let reply: PairCommitReply = serde_json::from_slice(
+            &handle(
+                &s,
+                "POST",
+                "/lanlink/v0/pair/commit",
+                &serde_json::to_vec(&commit).unwrap(),
+            )
+            .body,
+        )
+        .unwrap();
+        let reveal = PairReveal {
+            pairing_id: reply.pairing_id,
+            tv_pub: B64.encode([4u8; 65]),
+        };
+        assert_eq!(
+            handle(
+                &s,
+                "POST",
+                "/lanlink/v0/pair/reveal",
+                &serde_json::to_vec(&reveal).unwrap()
+            )
+            .status,
+            403
+        );
+        let wrong = PairCommit {
+            protocol: "acme/1".into(),
+            commitment: hex(&[7u8; 32]),
+        };
+        assert_eq!(
+            handle(
+                &s,
+                "POST",
+                "/lanlink/v0/pair/commit",
+                &serde_json::to_vec(&wrong).unwrap()
+            )
+            .status,
+            400
+        );
         fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -31,6 +31,7 @@ pub fn negotiate(
             && *id != crate::compression_caprichio::CONTRACT
             && *id != crate::batching_caprichio::CONTRACT
             && *id != crate::deadline_caprichio::CONTRACT
+            && *id != crate::direct_tuning_caprichio::CONTRACT
             && *id != crate::csv_caprichio::CONTRACT
             && *id != crate::priority_caprichio::CONTRACT
             && *id != crate::parallelism_caprichio::CONTRACT
@@ -85,6 +86,7 @@ pub fn negotiate(
     let needs_compression = ordered.contains(crate::compression_caprichio::CONTRACT);
     let needs_batching = ordered.contains(crate::batching_caprichio::CONTRACT);
     let needs_deadline = ordered.contains(crate::deadline_caprichio::CONTRACT);
+    let needs_direct_tuning = ordered.contains(crate::direct_tuning_caprichio::CONTRACT);
     let needs_csv = ordered.contains(crate::csv_caprichio::CONTRACT);
     let needs_priority = ordered.contains(crate::priority_caprichio::CONTRACT);
     let needs_parallelism = ordered.contains(crate::parallelism_caprichio::CONTRACT);
@@ -163,6 +165,11 @@ pub fn negotiate(
     }
     if request.deadline.is_some() && !needs_deadline {
         return Err(NegotiationError::UnexpectedDeclaration { kind: "deadline" });
+    }
+    if request.direct_tuning.is_some() && !needs_direct_tuning {
+        return Err(NegotiationError::UnexpectedDeclaration {
+            kind: "direct_tuning",
+        });
     }
     if request.csv.is_some() && !needs_csv {
         return Err(NegotiationError::UnexpectedDeclaration { kind: "csv" });
@@ -484,6 +491,21 @@ pub fn negotiate(
                 Artifact::Deadline(
                     ir.lower_checked(host.deadline_target, host.deadline_runtime)
                         .map_err(NegotiationError::Deadline)?,
+                )
+            }
+            crate::direct_tuning_caprichio::CONTRACT => {
+                let declaration =
+                    request
+                        .direct_tuning
+                        .ok_or(NegotiationError::MissingDeclaration {
+                            capability: crate::direct_tuning_caprichio::CONTRACT,
+                        })?;
+                let ir = declaration
+                    .normalize()
+                    .map_err(NegotiationError::DirectTuning)?;
+                Artifact::DirectTuning(
+                    ir.lower_checked(host.direct_tuning_target, host.direct_tuning_runtime)
+                        .map_err(NegotiationError::DirectTuning)?,
                 )
             }
             crate::csv_caprichio::CONTRACT => {

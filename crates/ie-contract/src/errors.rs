@@ -55,7 +55,13 @@ impl TypedError {
     }
 
     pub fn from_code(code: u16, detail: &str) -> Option<TypedError> {
-        let mk = |s: &str| if s.is_empty() { None } else { Some(s.to_string()) };
+        let mk = |s: &str| {
+            if s.is_empty() {
+                None
+            } else {
+                Some(s.to_string())
+            }
+        };
         match code {
             1 => mk(detail).map(|op| TypedError::UnsupportedOp { op }),
             2 => mk(detail).map(|reason| TypedError::InvalidTensor { reason }),
@@ -67,7 +73,9 @@ impl TypedError {
             8 => Some(TypedError::Cancelled),
             9 => Some(TypedError::PeerLost),
             10 => {
-                let Some((l, rr)) = detail.split_once(':') else { return None };
+                let Some((l, rr)) = detail.split_once(':') else {
+                    return None;
+                };
                 let local = l.parse::<u32>().ok()?;
                 let remote = rr.parse::<u32>().ok()?;
                 Some(TypedError::VersionMismatch { local, remote })
@@ -108,7 +116,13 @@ mod tests {
 
     #[test]
     fn names_match_spec() {
-        assert_eq!(TypedError::UnsupportedOp { op: "x".into() }.name(), "UNSUPPORTED_OP");
-        assert_eq!(TypedError::Internal { reason: "".into() }.name(), "INTERNAL");
+        assert_eq!(
+            TypedError::UnsupportedOp { op: "x".into() }.name(),
+            "UNSUPPORTED_OP"
+        );
+        assert_eq!(
+            TypedError::Internal { reason: "".into() }.name(),
+            "INTERNAL"
+        );
     }
 }

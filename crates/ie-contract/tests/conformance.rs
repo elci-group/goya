@@ -21,11 +21,13 @@ fn load_golden(text: &str) -> GoldenFixture {
         }
         let mut it = line.split_whitespace();
         match it.next().unwrap() {
-            "op" => op = match it.next().unwrap() {
-                "matmul" => GoldenOp::MatMul,
-                "add" => GoldenOp::Add,
-                other => panic!("unknown op {other}"),
-            },
+            "op" => {
+                op = match it.next().unwrap() {
+                    "matmul" => GoldenOp::MatMul,
+                    "add" => GoldenOp::Add,
+                    other => panic!("unknown op {other}"),
+                }
+            }
             "a_dims" => a_dims = it.map(|v| v.parse().unwrap()).collect(),
             "a" => a = it.map(|v| v.parse::<f32>().unwrap()).collect(),
             "b_dims" => b_dims = it.map(|v| v.parse().unwrap()).collect(),
@@ -39,7 +41,10 @@ fn load_golden(text: &str) -> GoldenFixture {
     GoldenFixture {
         name: "golden_t01_matmul".into(),
         op,
-        inputs: vec![GoldenFixture::tensor(&a, &a_dims), GoldenFixture::tensor(&b, &b_dims)],
+        inputs: vec![
+            GoldenFixture::tensor(&a, &a_dims),
+            GoldenFixture::tensor(&b, &b_dims),
+        ],
         expected,
         expected_shape: a_dims,
     }
@@ -53,16 +58,23 @@ const GOLDEN: &str = include_str!("../fixtures/golden_t01_matmul.golden");
 fn t01_golden_output_within_tolerance() {
     let fixture = load_golden(GOLDEN);
     let actual = fixture.reference_output().expect("oracle must evaluate");
-    fixture.check(&actual).expect("frozen fixture must match frozen expectation");
+    fixture
+        .check(&actual)
+        .expect("frozen fixture must match frozen expectation");
 }
 
 /// T02 — unsupported op rejection (PR-08): an unknown op is rejected with a
 /// typed error before any execution, with a stable wire code.
 #[test]
 fn t02_unsupported_op_typed_rejection() {
-    let e = TypedError::UnsupportedOp { op: "gelu_fast".into() };
+    let e = TypedError::UnsupportedOp {
+        op: "gelu_fast".into(),
+    };
     assert_eq!(e.name(), "UNSUPPORTED_OP");
-    assert_eq!(TypedError::from_code(e.code(), "gelu_fast"), Some(e.clone()));
+    assert_eq!(
+        TypedError::from_code(e.code(), "gelu_fast"),
+        Some(e.clone())
+    );
 }
 
 /// T03 — malformed shape and oversized payload (PR-02): rejected with
@@ -71,7 +83,12 @@ fn t02_unsupported_op_typed_rejection() {
 #[test]
 fn t03_malformed_shape_and_oversized_payload() {
     // Payload shorter than the descriptor demands.
-    let desc = TensorDesc { dtype: DType::F32, dims: vec![4], quant_scale: None, quant_zero_point: None };
+    let desc = TensorDesc {
+        dtype: DType::F32,
+        dims: vec![4],
+        quant_scale: None,
+        quant_zero_point: None,
+    };
     assert!(matches!(
         ie_contract::TensorData::new(desc.clone(), vec![0u8; 12]),
         Err(TypedError::InvalidTensor { .. })
@@ -84,7 +101,10 @@ fn t03_malformed_shape_and_oversized_payload() {
         quant_scale: None,
         quant_zero_point: None,
     };
-    assert!(matches!(huge.payload_len(), Err(TypedError::InvalidTensor { .. })));
+    assert!(matches!(
+        huge.payload_len(),
+        Err(TypedError::InvalidTensor { .. })
+    ));
 
     // Framing: declared size above the cap never triggers allocation.
     let header = (u32::MAX).to_le_bytes();

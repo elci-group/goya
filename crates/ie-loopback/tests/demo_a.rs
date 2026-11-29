@@ -79,7 +79,11 @@ fn leg1_paired_peer_produces_equivalent_result() {
         .chunks_exact(4)
         .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
         .collect();
-    assert_eq!(got, vec![19.0, 22.0, 43.0, 50.0], "transport parity with golden");
+    assert_eq!(
+        got,
+        vec![19.0, 22.0, 43.0, 50.0],
+        "transport parity with golden"
+    );
 }
 
 /// Leg 2: peer lost mid-request. The result from the dead generation is
@@ -139,10 +143,16 @@ fn leg3_untrusted_provider_rejected() {
     provider.inner_mut().register_model(MODEL);
     provider.offer_pairing("demo-app", 123_456, Quota::new(2, 5_000));
     // Wrong out-of-band code: pairing refused.
-    assert_eq!(provider.pair("demo-app", 654_321).unwrap_err().name(), "UNTRUSTED_PEER");
+    assert_eq!(
+        provider.pair("demo-app", 654_321).unwrap_err().name(),
+        "UNTRUSTED_PEER"
+    );
     // And without pairing, no lease can be had at all.
     assert_eq!(
-        provider.acquire_lease("demo-app", 30_000).unwrap_err().name(),
+        provider
+            .acquire_lease("demo-app", 30_000)
+            .unwrap_err()
+            .name(),
         "UNTRUSTED_PEER"
     );
 }
@@ -164,7 +174,10 @@ fn leg4_reconnect_requires_explicit_readmission() {
     assert_eq!(fresh.epoch, 2);
     assert_ne!(fresh.lease_id, old.lease_id);
     let req = classify_request(9, fresh.lease_id);
-    assert_eq!(provider.submit("demo-app", &fresh, req), Ok(Status::Pending));
+    assert_eq!(
+        provider.submit("demo-app", &fresh, req),
+        Ok(Status::Pending)
+    );
     provider.run_pending();
     let (st, _) = provider.poll(9).unwrap();
     assert_eq!(st, Status::Completed);

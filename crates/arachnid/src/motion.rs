@@ -38,7 +38,14 @@
 //!   Text over unchanging backgrounds is not checked; Arachnid has no
 //!   general contrast contract yet. A live sky (`sky: local`) can take any
 //!   colour, so text over it must be covered by an opaque fill drawn above
-//!   the sky that is present with the text, moves with it and contains it.
+//!   the sky that is present with the text, moves with it and contains it
+//!   — unless the subtree declares `contrast-sky: on;` (amended 27 November
+//!   2026): then the platform's runtime resolver picks the ink by polarity
+//!   against the sky's composited luminance (GY-CHROMA/1 grey-line rule)
+//!   and lays an opposite-polarity halo under the glyph edges. An unbounded
+//!   sky cannot prove AA for every frame, and the check says so: the
+//!   declaration is an explicit, authored acceptance of runtime-resolved
+//!   contrast, not a verified one.
 //!
 //! **Emission** uses only compositor-friendly properties. A drift is a
 //! `transform` animation on a wrapper around the drifting subtree, which
@@ -172,6 +179,12 @@ pub fn analyse(
         }
     }
     let carries = |i: usize, node: usize| node >= i && node < subtree_end[i];
+    // `contrast-sky` inherits down the tree: the subtree's text is inked at
+    // runtime from the sky's composited luminance instead of an opaque fill.
+    let mut sky_ink = vec![false; n];
+    for i in 0..n {
+        sky_ink[i] = cells[i].contrast_sky || parents[i].map_or(false, |p| sky_ink[p]);
+    }
     let mut diags = Vec::new();
     let mut drift = vec![None; n];
     let mut flow = vec![None; n];
@@ -223,7 +236,9 @@ pub fn analyse(
     let mut reach = vec![(0i64, 0i64, 0i64, 0i64); n];
     let mut movers: Vec<Vec<usize>> = vec![Vec::new(); n];
     for i in 0..n {
-        let (mut ax, mut ay, mut m) = parents[i].map_or((0, 0, Vec::new()), |p| (sway[p].0, sway[p].1, movers[p].clone()));
+        let (mut ax, mut ay, mut m) = parents[i].map_or((0, 0, Vec::new()), |p| {
+            (sway[p].0, sway[p].1, movers[p].clone())
+        });
         if let Some(d) = drift[i] {
             ax += d.ax;
             ay += d.ay;
@@ -289,21 +304,27 @@ pub fn analyse(
         // opaque fill drawn above the sky, present with the text and moving
         // with it, must cover the text entirely.
         for s in (0..i).filter(|&s| cells[s].sky.is_some()) {
-            if !co_present(i, s) || !intersects(&expand(&frame.nodes[s].rect, sway[s].0, sway[s].1), &text_rect) {
+            if !co_present(i, s)
+                || !intersects(
+                    &expand(&frame.nodes[s].rect, sway[s].0, sway[s].1),
+                    &text_rect,
+                )
+            {
                 continue;
             }
-            let covered = (s + 1..=i).any(|k| {
-                cells[k].fill.is_some()
-                    && cells[k].sky.is_none()
-                    && (k == i || co_present(i, k))
-                    && movers[k] == movers[i]
-                    && contains(&frame.nodes[k].rect, &frame.nodes[i].rect)
-            });
+            let covered = sky_ink[i]
+                || (s + 1..=i).any(|k| {
+                    cells[k].fill.is_some()
+                        && cells[k].sky.is_none()
+                        && (k == i || co_present(i, k))
+                        && movers[k] == movers[i]
+                        && contains(&frame.nodes[k].rect, &frame.nodes[i].rect)
+                });
             if !covered {
                 diags.push(Diagnostic::new(
                     Code::TextContrast,
                     format!(
-                        "text of {} would sit on the live sky {}; give it, or a cell around it, a fill",
+                        "text of {} would sit on the live sky {}; give it, or a cell around it, a fill, or declare contrast-sky",
                         frame.nodes[i].name, frame.nodes[s].name
                     ),
                 ));
@@ -352,7 +373,9 @@ pub fn analyse(
                 continue;
             }
             let colours: Vec<u32> = match (cells[j].fill, flow[j]) {
-                (_, Some(f)) => (0..=32).map(|k| mix(f.from, f.to, k as f64 / 32.0)).collect(),
+                (_, Some(f)) => (0..=32)
+                    .map(|k| mix(f.from, f.to, k as f64 / 32.0))
+                    .collect(),
                 (Some(fill), None) => vec![fill & 0xFF_FFFF],
                 (None, None) => Vec::new(),
             };

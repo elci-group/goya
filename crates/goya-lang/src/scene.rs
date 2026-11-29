@@ -144,6 +144,11 @@ pub struct SceneCell {
     pub colour_group: Option<ColourGroup>,
     /// `sky:` live background (live only), see [`Sky`].
     pub sky: Option<Sky>,
+    /// `contrast-sky: on;` (live only): this subtree's text takes its ink
+    /// from the platform's runtime sky-contrast resolver (GY-CHROMA/1
+    /// polarity against the composited live sky) instead of an opaque
+    /// cover. Targets that cannot resolve it refuse the property.
+    pub contrast_sky: bool,
     /// `present-when: state.key is <literal>;` (or `at-least <int>`) makes
     /// the element and its subtree present only while the condition holds
     /// (live profiles only). Nested conditions conjoin.

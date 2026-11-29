@@ -100,7 +100,11 @@ impl Presence {
                     names.push(c.key.clone());
                     names.len() - 1
                 });
-                conds.push(Cond { key: k, op: c.op, value: c.value.clone() });
+                conds.push(Cond {
+                    key: k,
+                    op: c.op,
+                    value: c.value.clone(),
+                });
             }
             node_conditions.push(conds);
         }
@@ -108,7 +112,11 @@ impl Presence {
         // they answer the key's conditions differently from those kept so far.
         let mut keys = Vec::new();
         for (k, name) in names.iter().enumerate() {
-            let conds: Vec<&Cond> = node_conditions.iter().flatten().filter(|c| c.key == k).collect();
+            let conds: Vec<&Cond> = node_conditions
+                .iter()
+                .flatten()
+                .filter(|c| c.key == k)
+                .collect();
             let mut candidates: Vec<InteractionValue> = Vec::new();
             for c in &conds {
                 match &c.value {
@@ -121,10 +129,16 @@ impl Presence {
                     InteractionValue::Bool(_) => {}
                 }
             }
-            if conds.iter().any(|c| matches!(c.value, InteractionValue::Bool(_))) {
+            if conds
+                .iter()
+                .any(|c| matches!(c.value, InteractionValue::Bool(_)))
+            {
                 candidates.extend([InteractionValue::Bool(true), InteractionValue::Bool(false)]);
             }
-            if conds.iter().any(|c| matches!(c.value, InteractionValue::Text(_))) {
+            if conds
+                .iter()
+                .any(|c| matches!(c.value, InteractionValue::Text(_)))
+            {
                 candidates.push(InteractionValue::Text("\u{1}any other value".into()));
             }
             let mut reps: Vec<InteractionValue> = Vec::new();
@@ -136,16 +150,28 @@ impl Presence {
                     reps.push(v);
                 }
             }
-            keys.push(PresenceKey { key: name.clone(), reps });
+            keys.push(PresenceKey {
+                key: name.clone(),
+                reps,
+            });
         }
-        Presence { keys, node_conditions }
+        Presence {
+            keys,
+            node_conditions,
+        }
     }
 
     /// Keep only representatives for `values`, the values key `k` can
     /// actually hold (see [`literal_domain`]): one per distinct answer to
     /// the key's conditions.
     pub fn restrict(&mut self, k: usize, values: &[InteractionValue]) {
-        let conds: Vec<Cond> = self.node_conditions.iter().flatten().filter(|c| c.key == k).cloned().collect();
+        let conds: Vec<Cond> = self
+            .node_conditions
+            .iter()
+            .flatten()
+            .filter(|c| c.key == k)
+            .cloned()
+            .collect();
         let mut reps = Vec::new();
         let mut seen: Vec<Vec<bool>> = Vec::new();
         for v in values {
@@ -162,9 +188,10 @@ impl Presence {
 
     /// Number of value combinations, or `None` past [`MAX_SIGNATURES`].
     pub fn signature_count(&self) -> Option<usize> {
-        self.keys
-            .iter()
-            .try_fold(1usize, |n, k| n.checked_mul(k.reps.len().max(1)).filter(|n| *n <= MAX_SIGNATURES))
+        self.keys.iter().try_fold(1usize, |n, k| {
+            n.checked_mul(k.reps.len().max(1))
+                .filter(|n| *n <= MAX_SIGNATURES)
+        })
     }
 
     /// Visit every combination in a fixed order (the first key varies slowest).
@@ -201,7 +228,12 @@ impl Presence {
             .enumerate()
             .map(|(k, key)| {
                 let v = value_of(&key.key);
-                let conds: Vec<&Cond> = self.node_conditions.iter().flatten().filter(|c| c.key == k).collect();
+                let conds: Vec<&Cond> = self
+                    .node_conditions
+                    .iter()
+                    .flatten()
+                    .filter(|c| c.key == k)
+                    .collect();
                 let want: Vec<bool> = conds.iter().map(|c| c.holds(&v)).collect();
                 key.reps
                     .iter()
@@ -319,7 +351,9 @@ pub fn durable_store(
         .declarations
         .persistence_cache_targets
         .as_ref()
-        .map(|targets| Declaration { cache_targets: targets.clone() });
+        .map(|targets| Declaration {
+            cache_targets: targets.clone(),
+        });
     match resolve(declaration.as_ref(), Platform::Webos) {
         Ok(r) if r.adapter == WEBOS_LOCAL_STORE => {
             let warnings = if r.defaulted {
@@ -333,7 +367,10 @@ pub fn durable_store(
         }
         Ok(r) => Err(vec![Diagnostic::new(
             Code::PlatformStoreUnsupported,
-            format!("durable store {} is not implemented by Arachnid; use {WEBOS_LOCAL_STORE}", r.adapter),
+            format!(
+                "durable store {} is not implemented by Arachnid; use {WEBOS_LOCAL_STORE}",
+                r.adapter
+            ),
         )
         .at(range)]),
         Err(e) => Err(vec![Diagnostic::new(
@@ -396,7 +433,9 @@ pub fn refuse_unsafe_ints(parsed: &ParsedScene) -> Vec<Diagnostic> {
     }
     for i in &parsed.scene.interactions {
         for a in &i.assignments {
-            walk(&a.value, &mut |v| check(v, format!("a literal in '{}'", i.name)));
+            walk(&a.value, &mut |v| {
+                check(v, format!("a literal in '{}'", i.name))
+            });
         }
     }
     out
@@ -421,7 +460,9 @@ pub fn js_expr(e: &InteractionExpr) -> Result<String, String> {
         InteractionExpr::Effect(r) => format!("e[{}]", crate::appinfo::json_string(r)),
         InteractionExpr::Add(a, b) => format!("add({}, {})", js_expr(a)?, js_expr(b)?),
         InteractionExpr::Input(k) => {
-            return Err(format!("input '{k}' needs @input, which is not lowered to webOS yet"))
+            return Err(format!(
+                "input '{k}' needs @input, which is not lowered to webOS yet"
+            ))
         }
     })
 }

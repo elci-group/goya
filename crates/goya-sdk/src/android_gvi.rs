@@ -508,7 +508,11 @@ mod tests {
         std::fs::write(dir.join("GoyaGvi.kt"), GOYA_GVI_KT).unwrap();
         std::fs::write(dir.join("Main.kt"), HARNESS_KT).unwrap();
         let jar = dir.join("gvi.jar");
-        let path = format!("{}:{}", jdk.join("bin").display(), std::env::var("PATH").unwrap_or_default());
+        let path = format!(
+            "{}:{}",
+            jdk.join("bin").display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
         let built = std::process::Command::new(&kotlinc)
             .env("JAVA_HOME", &jdk)
             .env("PATH", &path)
@@ -518,7 +522,11 @@ mod tests {
             .arg(dir.join("Main.kt"))
             .output()
             .unwrap();
-        assert!(built.status.success(), "{}", String::from_utf8_lossy(&built.stderr));
+        assert!(
+            built.status.success(),
+            "{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
         for v in goya_scene_graphics::conformance_vectors(&[(&pairs, "card")]) {
             let file = dir.join("v.gvi");
             std::fs::write(&file, &v.bytes).unwrap();
@@ -534,8 +542,19 @@ mod tests {
                 .unwrap();
             let got = String::from_utf8_lossy(&out.stdout);
             let same = got == v.reference;
-            eprintln!("{} ({} bytes): {}", v.label, v.bytes.len(), if same { "PASS" } else { "FAIL" });
-            assert!(out.status.success() && same, "{}: {}\n{}", v.label, String::from_utf8_lossy(&out.stderr), got.chars().take(300).collect::<String>());
+            eprintln!(
+                "{} ({} bytes): {}",
+                v.label,
+                v.bytes.len(),
+                if same { "PASS" } else { "FAIL" }
+            );
+            assert!(
+                out.status.success() && same,
+                "{}: {}\n{}",
+                v.label,
+                String::from_utf8_lossy(&out.stderr),
+                got.chars().take(300).collect::<String>()
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -77,6 +77,10 @@ use crate::deadline_caprichio::{
     DeadlineArtifact, DeadlineDeclaration, RuntimeCapabilities as DeadlineRuntime,
     Target as DeadlineTarget,
 };
+use crate::direct_tuning_caprichio::{
+    DirectTuningArtifact, DirectTuningDeclaration, RuntimeCapabilities as DirectTuningRuntime,
+    Target as DirectTuningTarget,
+};
 use crate::exynos_accelerator_caprichio::{
     ExynosAcceleratorArtifact, ExynosAcceleratorDeclaration,
     RuntimeCapabilities as ExynosAcceleratorHost, Target as ExynosAcceleratorTarget,
@@ -198,6 +202,7 @@ pub struct Request {
     pub compression: Option<CompressionDeclaration>,
     pub batching: Option<BatchDeclaration>,
     pub deadline: Option<DeadlineDeclaration>,
+    pub direct_tuning: Option<DirectTuningDeclaration>,
     pub csv: Option<CsvDeclaration>,
     pub priority: Option<PriorityDeclaration>,
     pub parallelism: Option<ParallelismDeclaration>,
@@ -263,6 +268,8 @@ pub struct HostProfile {
     pub batching_runtime: BatchRuntime,
     pub deadline_target: DeadlineTarget,
     pub deadline_runtime: DeadlineRuntime,
+    pub direct_tuning_target: DirectTuningTarget,
+    pub direct_tuning_runtime: DirectTuningRuntime,
     pub csv_target: CsvTarget,
     pub csv_host: CsvHost,
     pub priority_target: PriorityTarget,
@@ -387,6 +394,7 @@ pub const fn supported_contracts() -> &'static [&'static str] {
         crate::samsung_pay_caprichio::CONTRACT,
         crate::keychain_caprichio::CONTRACT,
         crate::input_validation_caprichio::CONTRACT,
+        crate::direct_tuning_caprichio::CONTRACT,
         crate::memory_caprichio::CONTRACT,
         crate::CONTRACT,
         crate::http_caprichio::CONTRACT,
@@ -415,6 +423,7 @@ pub enum NegotiationError {
     Compression(crate::compression_caprichio::Diagnostic),
     Batching(crate::batching_caprichio::Diagnostic),
     Deadline(crate::deadline_caprichio::Diagnostic),
+    DirectTuning(crate::direct_tuning_caprichio::Diagnostic),
     Csv(crate::csv_caprichio::Diagnostic),
     Priority(crate::priority_caprichio::Diagnostic),
     Parallelism(crate::parallelism_caprichio::Diagnostic),
@@ -480,6 +489,9 @@ impl fmt::Display for NegotiationError {
             Self::Compression(error) => write!(f, "compression negotiation failed: {error}"),
             Self::Batching(error) => write!(f, "batching negotiation failed: {error}"),
             Self::Deadline(error) => write!(f, "deadline negotiation failed: {error}"),
+            Self::DirectTuning(error) => {
+                write!(f, "direct tuning negotiation failed: {error}")
+            }
             Self::Csv(error) => write!(f, "CSV negotiation failed: {error}"),
             Self::Priority(error) => write!(f, "priority queue negotiation failed: {error}"),
             Self::Parallelism(error) => write!(f, "parallelism negotiation failed: {error}"),

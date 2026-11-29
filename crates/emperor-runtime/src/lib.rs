@@ -8,14 +8,14 @@
 
 #![forbid(unsafe_code)]
 
-#[cfg(feature = "scene")]
-pub mod scene;
 mod exercise;
 #[cfg(feature = "kumimanu")]
 mod glyph;
 mod host;
 #[cfg(feature = "kumimanu")]
 mod host_kumimanu;
+#[cfg(feature = "scene")]
+pub mod scene;
 
 pub use exercise::{exercise_interaction, InteractionReport};
 

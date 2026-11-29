@@ -80,6 +80,12 @@ fn host() -> HostProfile {
             monotonic_clock: true,
             checked_instant_add: true,
         },
+        direct_tuning_target: DirectTuningTarget::ProcessLocalRust,
+        direct_tuning_runtime: DirectTuningRuntime {
+            process_local_memory: true,
+            monotonic_clock: true,
+            tuning_relay: true,
+        },
         csv_target: CsvTarget::ProcessLocalRust,
         csv_host: CsvHost {
             pointer_width_bits: usize::BITS as u8,
@@ -2521,6 +2527,7 @@ fn mixed_request_is_sorted_and_artifacts_keep_contract_identity() {
         compression: Some(compression()),
         batching: None,
         deadline: None,
+        direct_tuning: None,
         csv: None,
         priority: None,
         parallelism: None,
@@ -2685,6 +2692,7 @@ fn supported_contracts_lists_only_exact_implemented_contracts_in_order() {
             "goya.hardware.payments.samsung_pay.v1",
             "goya.hardware.secure_storage.keychain.v1",
             "goya.input.ascii_set_validation.process_local.v1",
+            "goya.media.tuning.peer_relay.v1",
             "goya.memory.buffers.process_local.v1",
             "goya.network.fetch.v1",
             "goya.network.http.browser_fetch_cors_limited.v1",
@@ -3746,6 +3754,7 @@ fn benchmark_negotiation() {
         compression: Some(compression()),
         batching: None,
         deadline: Some(deadline()),
+        direct_tuning: None,
         csv: None,
         priority: Some(priority()),
         parallelism: None,
@@ -3775,5 +3784,57 @@ fn benchmark_negotiation() {
     eprintln!(
         "{iterations} mixed registry negotiations in {:?}",
         start.elapsed()
+    );
+}
+
+#[test]
+fn direct_tuning_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::direct_tuning_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.media.tuning.peer_relay.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"tv.tuning"));
+    assert!(!supported_contracts().contains(&"goya.media.tuning.v1"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        direct_tuning: Some(DirectTuningDeclaration {
+            channel: 7,
+            preview_only: true,
+        }),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "process-local-direct-tuning-relay"
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("channel=7\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("mode=preview\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("path=reported_relay\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("direct_privileged_call=never\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let mut unreported = host();
+    unreported.direct_tuning_runtime.tuning_relay = false;
+    assert_eq!(
+        negotiate(&request, unreported),
+        Err(NegotiationError::DirectTuning(
+            crate::direct_tuning_caprichio::Diagnostic::MissingTuningRelay
+        ))
     );
 }

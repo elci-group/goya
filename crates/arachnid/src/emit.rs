@@ -91,7 +91,10 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
     let mut inside: Vec<Option<usize>> = vec![None; o.frame.nodes.len()];
     let mut holders: Vec<usize> = Vec::new();
     for (i, enclosing) in inside.iter_mut().enumerate() {
-        while holders.last().is_some_and(|&b| i >= o.motion.subtree_end[b]) {
+        while holders
+            .last()
+            .is_some_and(|&b| i >= o.motion.subtree_end[b])
+        {
             holders.pop();
         }
         *enclosing = holders.last().copied();
@@ -99,7 +102,11 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
             holders.push(i);
         }
     }
-    let in_attr = |i: usize| inside[i].map(|b| format!(" data-in=\"{b}\"")).unwrap_or_default();
+    let in_attr = |i: usize| {
+        inside[i]
+            .map(|b| format!(" data-in=\"{b}\""))
+            .unwrap_or_default()
+    };
     let mut raised: Vec<usize> = inside.iter().flatten().copied().collect();
     raised.sort_unstable();
     raised.dedup();
@@ -165,7 +172,17 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
             style.push_str(";white-space:pre-wrap");
         }
         let flow = o.motion.flow[i];
-        let mut attrs = format!("id=\"n{i}\" class=\"n{}", if flow.is_some() { " z" } else { "" });
+        let mut attrs = format!(
+            "id=\"n{i}\" class=\"n{}{}",
+            if flow.is_some() { " z" } else { "" },
+            // Sky-contrast text: the runtime resolver inks each such node
+            // against the composited live sky under it (GY-CHROMA/1).
+            if o.contrast_sky[i] && (node.text.is_some() || o.text_from[i].is_some()) {
+                " cs"
+            } else {
+                ""
+            }
+        );
         if let Some(fid) = focus_of(i) {
             attrs.push_str(&format!(" b\" role=\"button\" data-focus=\"{fid}\""));
         } else {
@@ -173,10 +190,15 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
         }
         attrs.push_str(&in_attr(i));
         if let Some(colour) = o.remote_colour[i] {
-            attrs.push_str(&format!(" data-remote-colour=\"{}\"", crate::remote::colour_code(colour)));
+            attrs.push_str(&format!(
+                " data-remote-colour=\"{}\"",
+                crate::remote::colour_code(colour)
+            ));
         }
         if let Some(g) = &o.colour_group[i] {
-            let code = g.colour.map_or("deal".to_string(), |c| crate::remote::colour_code(c).to_string());
+            let code = g.colour.map_or("deal".to_string(), |c| {
+                crate::remote::colour_code(c).to_string()
+            });
             attrs.push_str(&format!(" data-colour-group=\"{code}\""));
         }
         if let Some(digit) = o.remote_digit[i] {
@@ -215,7 +237,10 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
             ));
         }
         if let Some(hint) = o.iden[i].as_ref().and_then(|d| d.hint.as_ref()) {
-            text.push_str(&format!("<span id=\"h{i}\" class=\"sr\">{}</span>", html_escape(hint)));
+            text.push_str(&format!(
+                "<span id=\"h{i}\" class=\"sr\">{}</span>",
+                html_escape(hint)
+            ));
         }
         if let Some(f) = flow {
             // A cross-fade layer under the text: a gradient from fill-to to
@@ -255,10 +280,15 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
             body.push_str("</div>\n");
         }
     }
-    debug_assert!(open.is_empty(), "every drift wrapper closes inside the frame");
+    debug_assert!(
+        open.is_empty(),
+        "every drift wrapper closes inside the frame"
+    );
     let runtime_scripts = [
         (!o.graphics.is_empty()).then_some("<script src=\"gvi.js\"></script>\n"),
-        o.sky.is_some().then_some("<script src=\"sky.js\"></script>\n"),
+        o.sky
+            .is_some()
+            .then_some("<script src=\"sky.js\"></script>\n"),
     ]
     .into_iter()
     .flatten()
@@ -276,7 +306,8 @@ pub fn index_html(o: &Ontology, app: &AppInfo, host_scripts: &[&str]) -> String 
 pub fn app_css() -> String {
     format!(
         "html,body{{margin:0;padding:0;width:{w}px;height:{h}px;overflow:hidden;background:#000}}\n\
-         #ontology{{position:relative;width:{w}px;height:{h}px;overflow:hidden;background:#fff;font-family:sans-serif;color:#000}}\n\
+         #ontology{{position:relative;width:{w}px;height:{h}px;overflow:hidden;background:#000;font-family:sans-serif;color:#000}}\n\
+         .cs{{color:var(--ink,#f4f1ea);text-shadow:var(--halo,none)}}\n\
          .n{{position:absolute;box-sizing:border-box;overflow:hidden;white-space:pre;margin:0;padding:0}}\n\
          .b{{cursor:pointer;text-align:center;display:flex;align-items:center;justify-content:center}}\n\
          .b[hidden]{{display:none}}\n\
@@ -369,7 +400,11 @@ fn tables_js(o: &Ontology) -> String {
                         goya_lang::ConditionOp::Is => "is",
                         goya_lang::ConditionOp::AtLeast => "ge",
                     };
-                    format!("[{},\"{op}\",{}]", js(&o.presence.keys[c.key].key), js_value(&c.value))
+                    format!(
+                        "[{},\"{op}\",{}]",
+                        js(&o.presence.keys[c.key].key),
+                        js_value(&c.value)
+                    )
                 })
                 .collect();
             format!("\"{i}\":[{}]", parts.join(","))
@@ -452,7 +487,12 @@ fn tables_js(o: &Ontology) -> String {
     let slots: Vec<String> = o
         .slots
         .iter()
-        .map(|m| format!("[{}]", m.iter().map(u32::to_string).collect::<Vec<_>>().join(",")))
+        .map(|m| {
+            format!(
+                "[{}]",
+                m.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+            )
+        })
         .collect();
     let slot_of: Vec<String> = o.slot_of.iter().map(u32::to_string).collect();
     let durable: Vec<String> = o
@@ -485,7 +525,10 @@ fn tables_js(o: &Ontology) -> String {
         .filter_map(|(i, k)| {
             let key = k.as_ref()?;
             let t = o.state.iter().find(|s| &s.key == key)?.value_type;
-            let ctx = goya_lang::display_binding::context(texts.get(i).cloned().flatten().as_deref(), key);
+            let ctx = goya_lang::display_binding::context(
+                texts.get(i).cloned().flatten().as_deref(),
+                key,
+            );
             Some(format!("[{},{},\"{}\"]", js(key), js(&ctx), type_name(t)))
         })
         .collect();
@@ -494,7 +537,11 @@ fn tables_js(o: &Ontology) -> String {
         .iter()
         .map(|g| {
             let radices: Vec<String> = g.dims.iter().map(|d| d.1.len().to_string()).collect();
-            let steps: Vec<String> = g.dims.iter().map(|d| d.2.unwrap_or(0).to_string()).collect();
+            let steps: Vec<String> = g
+                .dims
+                .iter()
+                .map(|d| d.2.unwrap_or(0).to_string())
+                .collect();
             format!(
                 "{}:{{data:\"{}\",sha:\"{}\",radices:[{}],steps:[{}]}}",
                 js(&g.name),
@@ -526,7 +573,9 @@ fn tables_js(o: &Ontology) -> String {
                                 // [cond, -1, value index per colour, enclosing button]
                                 let idx: Vec<String> = goya_lang::graphic::DEALT_VALUES
                                     .iter()
-                                    .map(|c| labels.iter().position(|l| l == c).unwrap_or(0).to_string())
+                                    .map(|c| {
+                                        labels.iter().position(|l| l == c).unwrap_or(0).to_string()
+                                    })
                                     .collect();
                                 let button = o
                                     .actionable
@@ -543,7 +592,11 @@ fn tables_js(o: &Ontology) -> String {
                     format!("[{}]", rules.join(","))
                 })
                 .collect();
-            Some(format!("\"{i}\":{{g:{},dims:[{}]}}", js(&d.graphic), dims.join(",")))
+            Some(format!(
+                "\"{i}\":{{g:{},dims:[{}]}}",
+                js(&d.graphic),
+                dims.join(",")
+            ))
         })
         .collect();
     // Colour groups: focus id -> [key code (0: dealt), condition or null].
@@ -585,11 +638,21 @@ pub fn base64(bytes: &[u8]) -> String {
     const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for c in bytes.chunks(3) {
-        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
         out.push(A[(n >> 18) as usize & 63] as char);
         out.push(A[(n >> 12) as usize & 63] as char);
-        out.push(if c.len() > 1 { A[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if c.len() > 2 { A[n as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 1 {
+            A[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if c.len() > 2 {
+            A[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -698,6 +761,7 @@ pub fn app_js(o: &Ontology) -> String {
     current = slot;
     lastFocus[sig] = slot;
     highlight();
+    document.dispatchEvent(new Event("arachnid:focus"));
   }}
 
   function clearFocus() {{
@@ -716,6 +780,7 @@ pub fn app_js(o: &Ontology) -> String {
     else focus(CONFIGS[sig] ? CONFIGS[sig].initial : null);
   }}
 
+  var colourSnapshot = {{}}, colourGeneration = 0, colourContext = null, colourHeld = {{}};
   function render() {{
     var i, el, list = document.querySelectorAll("[data-text-from]");
     for (i = 0; i < list.length; i++) {{
@@ -739,10 +804,40 @@ pub fn app_js(o: &Ontology) -> String {
       wasPresent[an] = now;
     }}
     var next = signature();
-    if (next !== sig) {{ sig = next; resetPress(); refocus(); }}
+    if (next !== sig) {{ sig = next; refocus(); }}
     highlight();
+    publishColours();
     renderDraws(false);
+    resolveInks();
+    document.dispatchEvent(new Event("arachnid:render"));
   }}
+
+  /* Sky-contrast resolver (GY-AR-622 amendment, GY-CHROMA/1 polarity).
+     Each contrast-sky text node is inked against the composited live sky
+     under it: black from the AA crossover up, warm white below, and the
+     halo takes the opposite pole so glyph edges keep separation through
+     the narrow band where neither pole proves AA on its own. The sky
+     redraws about every 5 s, so the resolver follows on the same cadence. */
+  function inkNode(el) {{
+    var sky = window.GoyaSky;
+    if (!sky || !el.getBoundingClientRect) return;
+    var r = el.getBoundingClientRect(), w = window.innerWidth || 1920, h = window.innerHeight || 1080;
+    if (r.width <= 0 || r.height <= 0) return;
+    var samples = 0, sum = 0;
+    for (var s = 0; s < 3; s++) {{
+      var l = sky.sampleLuma((r.left + (r.width * (s + 0.5)) / 3) / w, (r.top + r.bottom) / 2 / h);
+      if (l !== null && l !== undefined && isFinite(l)) {{ sum += l; samples++; }}
+    }}
+    if (!samples) return;
+    var black = sum / samples >= 0.1791;
+    el.style.setProperty('--ink', black ? '#000' : '#f4f1ea');
+    el.style.setProperty('--halo', black ? 'rgba(244,241,234,0.85)' : 'rgba(0,0,0,0.85)');
+  }}
+  function resolveInks() {{
+    var els = document.querySelectorAll(".cs");
+    for (var i = 0; i < els.length; i++) inkNode(els[i]);
+  }}
+  if (typeof setInterval === "function") setInterval(resolveInks, 5000);
 
   /* GVI painter: each @draw shows its graphic's precomputed state. A
      dimension with a step walks through the values between the shown and
@@ -755,7 +850,7 @@ pub fn app_js(o: &Ontology) -> String {
       for (var r = 0; r < rules.length; r++) {{
         if (rules[r][0] && !holds(rules[r][0])) continue;
         if (rules[r][1] === -1) {{
-          if (dealt === null) dealt = dealColours();
+          if (dealt === null) dealt = colourSnapshot;
           var code = dealt[rules[r][3]];
           if (code === undefined) continue;
           out.push(rules[r][2][code - 403]);
@@ -779,8 +874,25 @@ pub fn app_js(o: &Ontology) -> String {
       ids.push(id);
     }}
     ids.sort(function (a, b) {{ return a - b; }});
-    for (var i = 0; i < ids.length && i < 4; i++) out[ids[i]] = 403 + i;
+    var reserved = {{}}, claims = document.querySelectorAll("[data-remote-colour]");
+    for (var c = 0; c < claims.length; c++) {{
+      var cid = Number(claims[c].getAttribute("data-focus"));
+      if (presentNode(NODE_OF[cid])) reserved[Number(claims[c].getAttribute("data-remote-colour"))] = true;
+    }}
+    for (var fixed in GROUPS) if (GROUPS.hasOwnProperty(fixed) && GROUPS[fixed][0] !== 0) {{
+      if (presentNode(NODE_OF[Number(fixed)]) && (GROUPS[fixed][1] === null || holds(GROUPS[fixed][1]))) reserved[GROUPS[fixed][0]] = true;
+    }}
+    for (var i = 0, key = 403; i < ids.length && key <= 406; i++) {{
+      while (reserved[key] && key <= 406) key++;
+      if (key <= 406) out[ids[i]] = key++;
+    }}
     return out;
+  }}
+  function publishColours() {{
+    var next = dealColours();
+    if (sig !== colourContext || JSON.stringify(next) !== JSON.stringify(colourSnapshot)) colourGeneration++;
+    colourContext = sig;
+    colourSnapshot = next;
   }}
   function same(a, b) {{ for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }}
   function paintDraw(w) {{
@@ -983,7 +1095,14 @@ pub fn app_js(o: &Ontology) -> String {
        it moves focus to the next present member of its colour group (in
        draw order, wrapping) whose condition holds, activating nothing.
        With neither, it is left to the platform. */
-    if (!splashOn && k >= 403 && k <= 406 && !e.repeat) {{
+    if (!splashOn && k >= 403 && k <= 406) {{
+      if (Object.prototype.hasOwnProperty.call(colourHeld, k) || e.repeat) {{
+        if (colourHeld[k]) e.preventDefault();
+        return;
+      }}
+      /* Latch even an unclaimed press: a held key cannot acquire a new target. */
+      colourHeld[k] = false;
+
       var claimed = document.querySelectorAll("[data-remote-colour=\"" + k + "\"]");
       for (var c = 0; c < claimed.length; c++) {{
         var cid = Number(claimed[c].getAttribute("data-focus"));
@@ -991,10 +1110,11 @@ pub fn app_js(o: &Ontology) -> String {
         e.preventDefault();
         pointerMode = false;
         focus(SLOT_OF[cid]);
+        colourHeld[k] = true;
         activate(SLOT_OF[cid], "colour");
         return;
       }}
-      var members = [], dealt = dealColours();
+      var members = [], dealt = colourSnapshot;
       for (var did in dealt) if (dealt.hasOwnProperty(did) && dealt[did] === k) members.push(Number(did));
       for (var gid in GROUPS) {{
         if (!GROUPS.hasOwnProperty(gid) || GROUPS[gid][0] !== k) continue;
@@ -1003,6 +1123,7 @@ pub fn app_js(o: &Ontology) -> String {
         members.push(mid);
       }}
       if (members.length) {{
+        colourHeld[k] = true;
         members.sort(function (a, b) {{ return a - b; }});
         e.preventDefault();
         pointerMode = false;
@@ -1032,13 +1153,14 @@ pub fn app_js(o: &Ontology) -> String {
   }});
   document.addEventListener("keyup", function (e) {{
     if (e.keyCode === 13) okHeld = false;
+    if (e.keyCode >= 403 && e.keyCode <= 406) delete colourHeld[e.keyCode];
   }});
   document.addEventListener("cursorStateChange", function (e) {{
     pointerMode = !!(e.detail && e.detail.visibility);
   }});
-  window.addEventListener("blur", resetPress);
-  document.addEventListener("visibilitychange", resetPress);
-  document.addEventListener("webOSRelaunch", resetPress);
+  window.addEventListener("blur", function () {{ resetPress(); colourHeld = {{}}; }});
+  document.addEventListener("visibilitychange", function () {{ resetPress(); colourHeld = {{}}; }});
+  document.addEventListener("webOSRelaunch", function () {{ resetPress(); colourHeld = {{}}; }});
 
   function wire(el, id) {{
     nodes[id] = el;
@@ -1062,6 +1184,14 @@ pub fn app_js(o: &Ontology) -> String {
       STATE[key] = value;
       render();
     }},
+    setMany: function (values) {{
+      for (var key in values) if (Object.prototype.hasOwnProperty.call(values, key)) {{
+        if (!HOST[key] || !typed(key, values[key])) throw new Error("invalid host state " + key);
+      }}
+      for (var k in values) if (Object.prototype.hasOwnProperty.call(values, k)) STATE[k] = values[k];
+      render();
+    }},
+    chromatics: function () {{ return {{generation: colourGeneration, bindings: JSON.parse(JSON.stringify(colourSnapshot))}}; }},
     provide: function (label, fn, route) {{
       if (typeof fn !== "function") throw new Error("provider for " + label + " must be a function");
       providers[route ? label + " " + route : label] = fn;
@@ -1104,6 +1234,7 @@ pub fn app_js(o: &Ontology) -> String {
   }}
   restore();
   setupGraphics();
+  publishColours();
   renderDraws(true);
   appearEls = document.querySelectorAll(".w[data-appear]");
   for (i = 0; i < appearEls.length; i++) {{
@@ -1210,7 +1341,10 @@ mod tests {
 
     #[test]
     fn arachnid_icon_meets_lgs_launcher_size() {
-        assert_eq!(crate::archive::png_dimensions(ARACHNID_ICON), Some((80, 80)));
+        assert_eq!(
+            crate::archive::png_dimensions(ARACHNID_ICON),
+            Some((80, 80))
+        );
     }
 
     use super::*;

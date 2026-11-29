@@ -88,7 +88,9 @@ pub fn context(authored_text: Option<&str>, key: &str) -> String {
     // Authored labels can contain Unicode spacing characters (for example a
     // non-breaking space before a colon); treat all Unicode whitespace as a
     // trailing blank when deriving the spoken context.
-    let text = authored_text.unwrap_or("").trim_end_matches(char::is_whitespace);
+    let text = authored_text
+        .unwrap_or("")
+        .trim_end_matches(char::is_whitespace);
     let text = text
         .strip_suffix(':')
         .unwrap_or(text)
@@ -146,11 +148,17 @@ fn append_change(
             } else {
                 ("decreased", -difference)
             };
-            let _ = write!(result, "{separator}{context} {verb} by {amount}, from {a} to {b}");
+            let _ = write!(
+                result,
+                "{separator}{context} {verb} by {amount}, from {a} to {b}"
+            );
             true
         }
         (InteractionValue::Text(a), InteractionValue::Text(b)) if a != b => {
-            let _ = write!(result, "{separator}{context} changed from \"{a}\" to \"{b}\"");
+            let _ = write!(
+                result,
+                "{separator}{context} changed from \"{a}\" to \"{b}\""
+            );
             true
         }
         (InteractionValue::Bool(a), InteractionValue::Bool(b)) if a != b => {
