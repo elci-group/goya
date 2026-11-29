@@ -1,0 +1,76 @@
+# cargo-deny configuration for Goya workspace
+# This defines the license, advisory, bans, and sources policies
+
+[graph]
+# Check all workspace members
+targets = []
+all-features = false
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# Ignore advisories for transitive dependencies we don't control directly
+# These are in upstream crates that would require major refactoring to replace
+ignore = [
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error unmaintained; transitive via gtk/glib (goya-a11y) - no alternative without rewriting a11y stack" },
+    { id = "RUSTSEC-2025-0057", reason = "fxhash unmaintained; transitive via selectors (goya-casa) - low risk, hash function only" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained; transitive via fontdb/cosmic-text (goya-wayland) - migration to skrifa/fontations tracked separately" },
+]
+
+[licenses]
+# Allow list of licenses (SPDX identifiers)
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Unicode-3.0",
+    "Unlicense",
+    "0BSD",
+    "Zlib",
+    "CC0-1.0",
+    "MPL-2.0",
+]
+
+
+# Exceptions for specific crates with unusual license expressions
+exceptions = [
+    { allow = ["MIT", "Apache-2.0"], crate = "adler2@*" },
+    { allow = ["MIT", "Apache-2.0"], crate = "aead@*" },
+    { allow = ["Unlicense", "MIT"], crate = "aho-corasick@*" },
+    { allow = ["MIT", "Apache-2.0"], crate = "allocator-api2@*" },
+]
+
+[licenses.private]
+ignore = false
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow-workspace = true
+deny = [
+    # Deny yanked versions
+    "*/yanked@*",
+]
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[sources.allow-org]
+github = []
+gitlab = []
+bitbucket = []

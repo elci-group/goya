@@ -112,13 +112,13 @@ fn run_gap_report(project: &str) -> Result<(String, bool), String> {
             "domain": "asynchronous_tasks",
             "evidence_count": async_count,
             "support": "unsupported",
-            "reason": "The canonical language has no promise, task, scheduling, cancellation, or concurrency model."
+            "reason": "The canonical language has no promise, task, scheduling, cancellation, or concurrency model; evidence_count sums async functions and await expressions, not unique tasks."
         },
         {
             "domain": "throw_statements",
             "evidence_count": count_kind("throw"),
             "support": "unsupported",
-            "reason": "No backend exception, typed failure, or propagation construct exists in the current canonical scene grammar."
+            "reason": "This count covers throw statements only; it does not measure rejected promises, typed failures, catches, or return-error conventions."
         },
         {
             "domain": "backend_invocation_sites",

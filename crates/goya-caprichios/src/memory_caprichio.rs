@@ -162,7 +162,11 @@ impl MemoryIr {
             contract: CONTRACT,
             recipe: RECIPE,
             recipe_version: RECIPE_VERSION,
-            canonical_ir: self.canonical(),
+            canonical_ir: format!(
+                "{}pointer_width_bits={}\n",
+                self.canonical(),
+                capabilities.pointer_width_bits
+            ),
         })
     }
 
@@ -315,7 +319,10 @@ mod tests {
         );
         assert_eq!(artifact.contract, CONTRACT);
         assert_eq!(artifact.recipe_version, RECIPE_VERSION);
-        assert_eq!(artifact.canonical_ir, ir.canonical());
+        assert!(artifact.canonical_ir.starts_with(&ir.canonical()));
+        assert!(artifact
+            .canonical_ir
+            .ends_with(&format!("pointer_width_bits={}\n", usize::BITS)));
         assert!(artifact.source.contains("MemoryArena::new(MemoryLimits"));
         assert!(artifact.source.contains("max_total_bytes: 1048576usize"));
         assert!(artifact.source.contains("max_buffer_bytes: 65536usize"));
@@ -324,6 +331,53 @@ mod tests {
         assert!(ir
             .lower(Target::ProcessLocal, RuntimeCapabilities::default())
             .is_err());
+    }
+
+    #[test]
+    fn emitted_canonical_ir_binds_the_host_pointer_width() {
+        let ir = declaration().normalize().unwrap();
+        let thirty_two = RuntimeCapabilities {
+            memory_runtime: true,
+            pointer_width_bits: 32,
+        };
+        let sixty_four = RuntimeCapabilities {
+            memory_runtime: true,
+            pointer_width_bits: 64,
+        };
+        let plan_32 = ir.negotiate(Target::ProcessLocal, thirty_two).unwrap();
+        let plan_64 = ir.negotiate(Target::ProcessLocal, sixty_four).unwrap();
+        assert!(plan_32.canonical_ir.starts_with(&ir.canonical()));
+        assert!(plan_32.canonical_ir.ends_with("pointer_width_bits=32\n"));
+        assert!(plan_64.canonical_ir.ends_with("pointer_width_bits=64\n"));
+        assert_ne!(
+            plan_32.canonical_ir.as_bytes(),
+            plan_64.canonical_ir.as_bytes(),
+            "32-bit and 64-bit hosts must not emit byte-identical canonical IR"
+        );
+        assert_eq!(
+            plan_32,
+            ir.negotiate(Target::ProcessLocal, thirty_two).unwrap()
+        );
+        assert_eq!(
+            plan_64,
+            ir.negotiate(Target::ProcessLocal, sixty_four).unwrap()
+        );
+        let artifact_32 = ir.lower(Target::ProcessLocal, thirty_two).unwrap();
+        let artifact_64 = ir.lower(Target::ProcessLocal, sixty_four).unwrap();
+        assert_ne!(
+            artifact_32.canonical_ir.as_bytes(),
+            artifact_64.canonical_ir.as_bytes()
+        );
+        assert_eq!(
+            artifact_32,
+            ir.lower(Target::ProcessLocal, thirty_two).unwrap()
+        );
+        assert_eq!(
+            artifact_64,
+            ir.lower(Target::ProcessLocal, sixty_four).unwrap()
+        );
+        assert_eq!(artifact_32.canonical_ir, plan_32.canonical_ir);
+        assert_eq!(artifact_64.canonical_ir, plan_64.canonical_ir);
     }
 
     #[test]

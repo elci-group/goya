@@ -4,7 +4,7 @@
 
 use goya_escene::evidence::{payload, Certainty, Evidence, EvidenceKind, Origin};
 use goya_escene::model::{
-    ImplementationKind, Caprichio, CaprichioStatus, ClassCoverage, Coverage, CoverageStatus,
+    Caprichio, CaprichioStatus, ClassCoverage, Coverage, CoverageStatus,
     ExecutionModel, Status, Target, GenerationMode,
 };
 use goya_escene::rules::{CaprichioApplication, RuleRegistry};

@@ -13,3 +13,7 @@ nebula = { path = "../nebula" }
 sash = { path = "../sash" }
 serde_json = "1"
 sha2 = "0.10"
+goya-escene = { path = "../goya-escene" }
+
+[dev-dependencies]
+tempfile = "3"

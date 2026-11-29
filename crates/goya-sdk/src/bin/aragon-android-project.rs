@@ -396,6 +396,24 @@ fn generate_scene(input: &std::ffi::OsStr, root: &Path) {
         scene.source_map.to_json().into_bytes(),
     ));
     write_or_exit(root, &files);
+    // ESCENE generation (GOYA-ESCENE-001 §6.2): on by default, failure is a
+    // warning that never invalidates the project generation (ESC-INV-012).
+    match goya_sdk::escene::generate_for_source(
+        &source,
+        Path::new(input),
+        root,
+        goya_sdk::escene::AragonTarget::Android,
+        &goya_sdk::AndroidSceneOptions::default(),
+        true,
+    ) {
+        Ok(goya_sdk::escene::EsceneGeneration::Generated(path)) => {
+            println!("escene: {}", path.display());
+        }
+        Ok(goya_sdk::escene::EsceneGeneration::Skipped(_)) => {}
+        Err(error) => {
+            eprintln!("warning: escene generation failed (project unaffected): {error}")
+        }
+    }
 }
 
 fn kotlin_string_literal(value: &str) -> String {

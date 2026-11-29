@@ -459,3 +459,36 @@ GSSH/4-live directly. Sash admits GSSH/4 (static) and GSSH/4-live (the
 counter) for `--viewport-dip` scenes and keeps GSSH/1 for its absolute-length
 scenes. Neptune and Emperor still try earlier profiles first; Neptune maps
 `@iden` where it admits it.
+
+## D16 — Capability-backed exception resolution (GSSH/5)
+
+**Decision** (candidate, 28 November 2026; authored by the caprichio
+swarm for owner approval). Close the D10 evidence gap with the
+capability registry: an `@platform` exception option may name a
+registered capability contract (`goya.<…>.v1`), and the compiler resolves
+the rule by negotiating the named contract against its host profile
+through the `goya-caprichios` resolver instead of from compiler
+self-knowledge. Rules, refusal codes (`GY-E1020`–`GY-E1022`) and the
+family→platform eligibility table are in
+[GSSH/5](GSSH-5.md). Admission is unchanged: every GSSH/4 scene is a
+valid GSSH/5 scene, options that name no registered contract keep their
+D10 meaning, and `cede` is never contract-resolved. The resolution
+artifact is evidence of *negotiability* — it never claims that silicon
+executed work — and is byte-deterministic for identical (rules, host
+profile) at the same crate revision. `handoff::admit_v5` remains
+compiler-side follow-up; the resolver operates on rules GSSH/4 admission
+already produces.
+
+## D17 — Resolver obligations for caprichio families
+
+**Decision** (candidate, 28 November 2026). A caprichio family may serve
+GSSH/5 resolution only while it satisfies the compliance bar, verified
+continuously by the crate's conformance oracle: (1) registered, unique
+contract ID; (2) fail-closed negotiation whose default host state
+negotiates nothing; (3) deterministic negotiation — identical request and
+host profile produce identical artifact bytes; (4) uniform recipe
+versioning pinned by oracle; (5) dated per-fact provenance tables for
+catalog-backed families, checked by test; (6) recorded negotiation
+benchmarks in BENCHMARKS.md. A family that loses a property is
+resolution-ineligible until it recovers; the oracle, not a document,
+decides.

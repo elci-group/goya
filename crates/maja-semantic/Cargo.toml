@@ -9,3 +9,6 @@ goya-lang = { path = "../goya-lang" }
 goya-caprichios = { path = "../goya-caprichios" }
 sha2 = "0.10"
 
+[dev-dependencies]
+proptest = "1.4"
+

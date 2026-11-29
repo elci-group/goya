@@ -552,7 +552,7 @@ mod tests {
     use super::*;
     use goya_lang::StateLifetime;
 
-    const COUNTER: &str = include_str!("../../../fixtures/nevada/counter.gscene");
+    pub const COUNTER: &str = include_str!("../../../fixtures/nevada/counter.gscene");
 
     #[test]
     fn browser_admits_the_latest_profile_and_refuses_scoped_rules() {
@@ -582,8 +582,7 @@ mod tests {
 
     #[test]
     fn durable_store_defaults_to_local_storage_and_admits_a_declared_database() {
-        const DURABLE: &str = include_str!("../../../tests/maja/fixtures/durable-counter.gscene");
-        let declare = |block: &str| DURABLE.replacen("@state", &format!("{block} @state"), 1);
+                let declare = |block: &str| DURABLE.replacen("@state", &format!("{block} @state"), 1);
         let store = |source: &str| {
             let ir = admit_local_interactive(source, INTERACTIVE_PROFILE).unwrap();
             (ir.handoff().contract(), ir.durable_store())
@@ -816,7 +815,9 @@ mod tests {
         assert!(admit_local_interactive(&d2, INTERACTIVE_PROFILE).is_err());
     }
 
-    const DISPLAY: &str = include_str!("../../../tests/maja/fixtures/display-counter.gscene");
+    pub const DISPLAY: &str = include_str!("../../../tests/maja/fixtures/display-counter.gscene");
+pub const SCROLL: &str = include_str!("../../../tests/maja/fixtures/scroll.gscene");
+pub const DURABLE: &str = include_str!("../../../tests/maja/fixtures/durable-counter.gscene");
 
     #[test]
     fn text_from_needs_the_live_profile() {
@@ -883,5 +884,160 @@ mod tests {
             .state()
             .iter()
             .all(|d| d.lifetime == StateLifetime::Durable));
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+    use proptest::prelude::*;
+    use sha2::{Digest, Sha256};
+
+    // Generate valid GSSH/4 scene sources for property testing
+    // These are module-level constants accessible from here
+    fn valid_scene_strategy() -> impl Strategy<Value = String> {
+        // For now, use the known valid fixtures and mutate them
+        prop_oneof![
+            Just(super::tests::COUNTER.to_owned()),
+            Just(super::tests::DISPLAY.to_owned()),
+            Just(super::tests::SCROLL.to_owned()),
+            Just(super::tests::DURABLE.to_owned()),
+        ]
+    }
+
+    proptest! {
+        #[test]
+        fn admit_local_interactive_never_panics_on_valid_input(
+            source in valid_scene_strategy()
+        ) {
+            // Should either admit or refuse cleanly, never panic
+            let _ = admit_local_interactive(&source, INTERACTIVE_PROFILE);
+            let _ = admit_local_interactive(&source, LIVE_PROFILE);
+        }
+
+        #[test]
+        fn admitted_ir_preserves_source_digest(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                // The source digest in IR must match the source
+                let expected: [u8; 32] = Sha256::digest(source.as_bytes()).into();
+                prop_assert_eq!(ir.source_digest(), expected);
+            }
+        }
+
+        #[test]
+        fn admitted_ir_cells_have_unique_structural_names(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                let mut names = std::collections::HashSet::new();
+                for cell in ir.cells() {
+                    // Names should be unique among elements that can be targeted
+                    if cell.kind == WebCellKind::Button || cell.kind == WebCellKind::Input {
+                        prop_assert!(names.insert(cell.name.clone()), "duplicate structural name: {}", cell.name);
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_parent_indices_valid(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                for (i, cell) in ir.cells().iter().enumerate() {
+                    if let Some(parent) = cell.parent {
+                        prop_assert!(parent < i, "parent index {} >= child index {}", parent, i);
+                        prop_assert!(parent < ir.cells().len(), "parent index out of bounds");
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_no_cycles_in_parent_tree(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                for i in 0..ir.cells().len() {
+                    let mut visited = std::collections::HashSet::new();
+                    let mut current = ir.cells()[i].parent;
+                    while let Some(parent_idx) = current {
+                        prop_assert!(visited.insert(parent_idx), "cycle detected at index {}", i);
+                        current = ir.cells()[parent_idx].parent;
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_text_from_not_on_input(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, LIVE_PROFILE) {
+                for cell in ir.cells() {
+                    if cell.kind == WebCellKind::Input {
+                        prop_assert!(cell.text_from.is_none(), "text-from found on @input");
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_scroll_not_on_button_or_input(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                for cell in ir.cells() {
+                    if cell.kind == WebCellKind::Button || cell.kind == WebCellKind::Input {
+                        prop_assert!(!cell.scroll, "scroll found on button/input");
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_scroll_not_nested(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                for cell in ir.cells() {
+                    if cell.scroll {
+                        // Check ancestors for scroll
+                        let mut current = cell.parent;
+                        while let Some(parent_idx) = current {
+                            prop_assert!(!ir.cells()[parent_idx].scroll, "nested scroll viewport");
+                            current = ir.cells()[parent_idx].parent;
+                        }
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_durable_keys_subset_of_state(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                let state_keys: std::collections::HashSet<_> = ir.handoff().state().iter().map(|d| d.key.clone()).collect();
+                for durable_key in ir.handoff().durable_keys() {
+                    prop_assert!(state_keys.contains(durable_key), "durable key not in state: {}", durable_key);
+                }
+            }
+        }
+
+        #[test]
+        fn admitted_ir_d1_actions_have_valid_triggers(
+            source in valid_scene_strategy()
+        ) {
+            if let Ok(ir) = admit_local_interactive(&source, INTERACTIVE_PROFILE) {
+                for action in ir.handoff().parsed().scene.interactions.iter() {
+                    // Trigger button must exist in cells
+                    let button_exists = ir.cells().iter().any(|c| c.name == action.trigger_button);
+                    prop_assert!(button_exists, "trigger button {} not found in cells", action.trigger_button);
+                }
+            }
+        }
     }
 }

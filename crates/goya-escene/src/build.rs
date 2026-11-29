@@ -43,7 +43,7 @@ impl Builder {
         annotations.sort_by_key(annotation_sort_key);
 
         let projection_content =
-            render_projection(&self.source, &annotations, RenderProfile::Standard).map_err(|e| e)?;
+            render_projection(&self.source, &annotations, RenderProfile::Standard)?;
         let projection = Projection {
             renderer_version: RENDERER_VERSION.to_string(),
             encoding: "utf-8".into(),

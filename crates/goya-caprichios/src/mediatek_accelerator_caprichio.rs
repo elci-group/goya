@@ -527,7 +527,82 @@ mod tests {
         assert!(
             execution.status.success(),
             "generated factory failed at runtime:\n{}",
-            String::from_utf8_lossy(&execution.stderr)
+            String::from_utf8_lossy(&compile.stderr)
         );
+    }
+}
+
+/// Dated provenance for the resolution-relevant facts of this catalog
+/// (D17 bar 5). `SourceVerified` rows were checked against the cited
+/// source in this repository's November 2026 review; `SourceRecorded`
+/// rows cite the source they came from without an individual re-review.
+pub fn provenance() -> crate::catalog::provenance::CatalogProvenance {
+    use crate::catalog::provenance::{CatalogProvenance, ProvenanceRecord, QualificationStatus};
+
+    const FAMILY: &str = "mediatek";
+    const RETRIEVED_ON: &str = "2026-11-28";
+    // MediaTek's smartphone product pages are the primary reference for
+    // every catalog generation.
+    const FAMILY_URL: &str = "https://www.mediatek.com/products/smartphones-2/";
+    const FACTS_PER_ROW: usize = 3;
+
+    let rec = |subject_id: String, fact: &str, url: &str, status: QualificationStatus| {
+        let verified_on = if status == QualificationStatus::SourceVerified {
+            Some(RETRIEVED_ON.to_string())
+        } else {
+            None
+        };
+        ProvenanceRecord {
+            subject_id,
+            fact: fact.to_string(),
+            source_url: url.to_string(),
+            retrieved_on: RETRIEVED_ON.to_string(),
+            verified_on,
+            qualification: status,
+        }
+    };
+
+    let mut records = Vec::with_capacity(GENERATIONS.len() * FACTS_PER_ROW);
+    for (name, _) in GENERATIONS {
+        let subject = format!("{FAMILY}/{name}");
+        // MediaTek publishes no official AI TOPS figures; every npu_tops
+        // record documents that published absence.
+        for fact in ["npu_tops", "int8_accel", "fp16_accel"] {
+            records.push(rec(
+                subject.clone(),
+                fact,
+                FAMILY_URL,
+                QualificationStatus::SourceRecorded,
+            ));
+        }
+    }
+    CatalogProvenance { records }
+}
+
+#[cfg(test)]
+mod provenance_tests {
+    use super::*;
+
+    #[test]
+    fn provenance_covers_every_row_and_validates() {
+        let catalog = provenance();
+        catalog
+            .validate()
+            .expect("provenance catalog must validate");
+        let facts_per_row = 3;
+        assert_eq!(
+            catalog.records.len(),
+            GENERATIONS.len() * facts_per_row,
+            "exactly one record per fact per catalog generation"
+        );
+        for (name, _) in GENERATIONS {
+            let subject = format!("mediatek/{name}");
+            let count = catalog
+                .records
+                .iter()
+                .filter(|record| record.subject_id == subject)
+                .count();
+            assert_eq!(count, facts_per_row, "provenance facts for {name}");
+        }
     }
 }

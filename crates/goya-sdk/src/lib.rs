@@ -41,6 +41,9 @@ pub use kotlin::{
 mod nevada_android;
 mod nevada_project;
 pub mod nevada_scene;
+/// ESCENE generation for the Aragon compiler (GOYA-ESCENE-001, Phase ESC-2).
+pub mod escene;
+pub use escene::{AragonTarget, EsceneGeneration};
 pub use nevada_project::{compile_nevada_project, NevadaProject, NevadaProjectError};
 
 /// Refusal reason for the experimental Android static-text preview emitter.

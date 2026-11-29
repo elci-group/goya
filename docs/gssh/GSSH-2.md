@@ -23,6 +23,7 @@ declarations from one parse of one source revision.
 | `GSSH/3` | `handoff::admit_v3`, `parse_strict_gssh3` | GSSH/2 with proportional lengths only: absolute `position`, `extent`, `text-size` and `stroke-width` are rejected (`GY-E1009`); `text-size-p` and `stroke-width-p` are admitted. See [GSSH/3](#gssh3--proportional-lengths) and decision D7. |
 | `GSSH/4` | `handoff::admit_v4`, `parse_strict_gssh4` | GSSH/3 plus explicit platform exceptions (D10), optional persistence targets and migration (D11, D13), and accessible identity `@iden`, required on every `@input` (D14). Earlier profiles reject these declarations (`GY-E1015`); live bindings remain gated separately. The latest profile: new work targets it (D15). |
 | `GSSH/4-live` | `handoff::admit_v4_live`, `parse_strict_gssh4_live` | GSSH/4 plus the live bindings of GSSH/3-live (`text-from`, same rules and codes), committed by the live / staged / source model (D12). GSSH/3-live is unchanged and still rejects GSSH/4 declarations. |
+| `GSSH/5` | Candidate profile: GSSH/4 plus capability-backed exception resolution — options may name registered capability contracts and resolve by registry negotiation ([GSSH/5](GSSH-5.md), D16/D17). |
 
 ## GSSH/4 — platform ambiguity and explicit exceptions
 

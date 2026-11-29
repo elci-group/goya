@@ -705,6 +705,7 @@ mod tests {
             children: Vec::new(),
             placeholder: None,
             max_length: None,
+            spatial: None,
         };
         let mut rdf = String::new();
         let error = export_cell(&cell, "window", 100.0, 100.0, 1, &mut rdf, &mut Vec::new());

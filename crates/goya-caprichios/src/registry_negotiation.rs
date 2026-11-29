@@ -1,6 +1,44 @@
 //! Negotiation and lowering of supported contracts.
 use super::*;
 
+/// Stamps out the uniform shape shared by every typed declaration arm:
+/// fetch the declaration, normalize it into checked IR, and lower it
+/// against the host profile's target and runtime facilities.
+macro_rules! checked_arm {
+    ($request:ident, $host:ident, $module:ident, $field:ident, $error:ident, $artifact:ident, $target:ident, $host_field:ident $(,)?) => {{
+        let declaration = $request
+            .$field
+            .clone()
+            .ok_or(NegotiationError::MissingDeclaration {
+                capability: crate::$module::CONTRACT,
+            })?;
+        let ir = declaration.normalize().map_err(NegotiationError::$error)?;
+        Artifact::$artifact(
+            ir.lower_checked($host.$target, $host.$host_field)
+                .map_err(NegotiationError::$error)?,
+        )
+    }};
+}
+
+/// Stamps out the uniform shape for single-host declaration arms:
+/// fetch the declaration, normalize it into checked IR, and lower it
+/// against a single host profile field.
+macro_rules! checked_arm_single {
+    ($request:ident, $host:ident, $module:ident, $field:ident, $error:ident, $artifact:ident, $host_field:ident $(,)?) => {{
+        let declaration = $request
+            .$field
+            .clone()
+            .ok_or(NegotiationError::MissingDeclaration {
+                capability: crate::$module::CONTRACT,
+            })?;
+        let ir = declaration.normalize().map_err(NegotiationError::$error)?;
+        Artifact::$artifact(
+            ir.lower_checked($host.$host_field)
+                .map_err(NegotiationError::$error)?,
+        )
+    }};
+}
+
 /// Negotiate requested contract IDs in lexical order. Only the exact IDs listed by
 /// [`supported_contracts`] are supported. Draft catalog IDs are not evidence of
 /// conformance and return `UnsupportedCapability` until an implementation proves
@@ -17,53 +55,7 @@ pub fn negotiate(
     }
 
     for id in &ordered {
-        if *id != crate::CONTRACT
-            && *id != crate::storage::CONTRACT
-            && *id != crate::memory_caprichio::CONTRACT
-            && *id != crate::compute_caprichio::CONTRACT
-            && *id != crate::data_caprichio::CONTRACT
-            && *id != crate::progress_caprichio::CONTRACT
-            && *id != crate::checksum_caprichio::CONTRACT
-            && *id != crate::retry_caprichio::CONTRACT
-            && *id != crate::filesystem_caprichio::CONTRACT
-            && *id != crate::http_caprichio::CONTRACT
-            && *id != crate::stream_caprichio::CONTRACT
-            && *id != crate::compression_caprichio::CONTRACT
-            && *id != crate::batching_caprichio::CONTRACT
-            && *id != crate::deadline_caprichio::CONTRACT
-            && *id != crate::csv_caprichio::CONTRACT
-            && *id != crate::priority_caprichio::CONTRACT
-            && *id != crate::parallelism_caprichio::CONTRACT
-            && *id != crate::input_validation_caprichio::CONTRACT
-            && *id != crate::keychain_caprichio::CONTRACT
-            && *id != crate::mediatek_accelerator_caprichio::CONTRACT
-            && *id != crate::tensor_accelerator_caprichio::CONTRACT
-            && *id != crate::kirin_accelerator_caprichio::CONTRACT
-            && *id != crate::snapdragon_accelerator_caprichio::CONTRACT
-            && *id != crate::exynos_accelerator_caprichio::CONTRACT
-            && *id != crate::amd_desktop_caprichio::CONTRACT
-            && *id != crate::amd_apu_caprichio::CONTRACT
-            && *id != crate::amd_threadripper_caprichio::CONTRACT
-            && *id != crate::amd_epyc_caprichio::CONTRACT
-            && *id != crate::intel_desktop_caprichio::CONTRACT
-            && *id != crate::intel_mobile_caprichio::CONTRACT
-            && *id != crate::intel_xeon_caprichio::CONTRACT
-            && *id != crate::nvidia_accelerator_caprichio::CONTRACT
-            && *id != crate::metal_caprichio::CONTRACT
-            && *id != crate::touch_id_caprichio::CONTRACT
-            && *id != crate::face_id_caprichio::CONTRACT
-            && *id != crate::apple_pay_caprichio::CONTRACT
-            && *id != crate::windows_hello_caprichio::CONTRACT
-            && *id != crate::google_pay_caprichio::CONTRACT
-            && *id != crate::samsung_pay_caprichio::CONTRACT
-            && *id != crate::bluetooth_caprichio::CONTRACT
-            && *id != crate::bluetooth_control_caprichio::CONTRACT
-            && *id != crate::bluetooth_stream_caprichio::CONTRACT
-            && *id != crate::bluetooth_guard_caprichio::CONTRACT
-            && *id != crate::bluetooth_continuity_caprichio::CONTRACT
-            && *id != crate::bluetooth_access_caprichio::CONTRACT
-            && *id != crate::bluetooth_profile_caprichio::CONTRACT
-        {
+        if !super::supported_contracts().contains(id) {
             if catalog::find(id).is_some() {
                 return Err(NegotiationError::UnsupportedCapability((*id).to_owned()));
             }
@@ -71,237 +63,273 @@ pub fn negotiate(
         }
     }
 
-    let needs_network = ordered.contains(crate::CONTRACT);
-    let needs_storage = ordered.contains(crate::storage::CONTRACT);
-    let needs_memory = ordered.contains(crate::memory_caprichio::CONTRACT);
-    let needs_compute = ordered.contains(crate::compute_caprichio::CONTRACT);
-    let needs_data = ordered.contains(crate::data_caprichio::CONTRACT);
-    let needs_progress = ordered.contains(crate::progress_caprichio::CONTRACT);
-    let needs_checksum = ordered.contains(crate::checksum_caprichio::CONTRACT);
-    let needs_retry = ordered.contains(crate::retry_caprichio::CONTRACT);
-    let needs_filesystem = ordered.contains(crate::filesystem_caprichio::CONTRACT);
-    let needs_http = ordered.contains(crate::http_caprichio::CONTRACT);
-    let needs_stream = ordered.contains(crate::stream_caprichio::CONTRACT);
-    let needs_compression = ordered.contains(crate::compression_caprichio::CONTRACT);
-    let needs_batching = ordered.contains(crate::batching_caprichio::CONTRACT);
-    let needs_deadline = ordered.contains(crate::deadline_caprichio::CONTRACT);
-    let needs_csv = ordered.contains(crate::csv_caprichio::CONTRACT);
-    let needs_priority = ordered.contains(crate::priority_caprichio::CONTRACT);
-    let needs_parallelism = ordered.contains(crate::parallelism_caprichio::CONTRACT);
-    let needs_input_validation = ordered.contains(crate::input_validation_caprichio::CONTRACT);
-    let needs_keychain = ordered.contains(crate::keychain_caprichio::CONTRACT);
-    let needs_mediatek_neural_accel =
-        ordered.contains(crate::mediatek_accelerator_caprichio::CONTRACT);
-    let needs_tensor_neural_accel = ordered.contains(crate::tensor_accelerator_caprichio::CONTRACT);
-    let needs_kirin_neural_accel = ordered.contains(crate::kirin_accelerator_caprichio::CONTRACT);
-    let needs_nvidia_cuda = ordered.contains(crate::nvidia_accelerator_caprichio::CONTRACT);
-    let needs_snapdragon_accelerator =
-        ordered.contains(crate::snapdragon_accelerator_caprichio::CONTRACT);
-    let needs_exynos_accelerator = ordered.contains(crate::exynos_accelerator_caprichio::CONTRACT);
-    let needs_amd_desktop = ordered.contains(crate::amd_desktop_caprichio::CONTRACT);
-    let needs_amd_apu = ordered.contains(crate::amd_apu_caprichio::CONTRACT);
-    let needs_amd_threadripper = ordered.contains(crate::amd_threadripper_caprichio::CONTRACT);
-    let needs_amd_epyc = ordered.contains(crate::amd_epyc_caprichio::CONTRACT);
-    let needs_intel_desktop = ordered.contains(crate::intel_desktop_caprichio::CONTRACT);
-    let needs_intel_mobile = ordered.contains(crate::intel_mobile_caprichio::CONTRACT);
-    let needs_intel_xeon = ordered.contains(crate::intel_xeon_caprichio::CONTRACT);
-    let needs_metal = ordered.contains(crate::metal_caprichio::CONTRACT);
-    let needs_touch_id = ordered.contains(crate::touch_id_caprichio::CONTRACT);
-    let needs_face_id = ordered.contains(crate::face_id_caprichio::CONTRACT);
-    let needs_apple_pay = ordered.contains(crate::apple_pay_caprichio::CONTRACT);
-    let needs_windows_hello = ordered.contains(crate::windows_hello_caprichio::CONTRACT);
-    let needs_google_pay = ordered.contains(crate::google_pay_caprichio::CONTRACT);
-    let needs_samsung_pay = ordered.contains(crate::samsung_pay_caprichio::CONTRACT);
-    let needs_bluetooth_central = ordered.contains(crate::bluetooth_caprichio::CONTRACT);
-    let needs_bluetooth_gatt = ordered.contains(crate::bluetooth_control_caprichio::CONTRACT);
-    let needs_bluetooth_stream = ordered.contains(crate::bluetooth_stream_caprichio::CONTRACT);
-    let needs_bluetooth_guard = ordered.contains(crate::bluetooth_guard_caprichio::CONTRACT);
-    let needs_bluetooth_continuity =
-        ordered.contains(crate::bluetooth_continuity_caprichio::CONTRACT);
-    let needs_bluetooth_access = ordered.contains(crate::bluetooth_access_caprichio::CONTRACT);
-    let needs_bluetooth_profile = ordered.contains(crate::bluetooth_profile_caprichio::CONTRACT);
-    if request.network.is_some() && !needs_network {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "network" });
+    // Check that all provided declarations match requested capabilities
+    let declarations = [
+        (request.network.is_some(), crate::CONTRACT, "network"),
+        (
+            request.storage.is_some(),
+            crate::storage::CONTRACT,
+            "storage",
+        ),
+        (
+            request.memory.is_some(),
+            crate::memory_caprichio::CONTRACT,
+            "memory",
+        ),
+        (
+            request.compute.is_some(),
+            crate::compute_caprichio::CONTRACT,
+            "compute",
+        ),
+        (
+            request.data.is_some(),
+            crate::data_caprichio::CONTRACT,
+            "data",
+        ),
+        (
+            request.progress.is_some(),
+            crate::progress_caprichio::CONTRACT,
+            "progress",
+        ),
+        (
+            request.checksum.is_some(),
+            crate::checksum_caprichio::CONTRACT,
+            "checksum",
+        ),
+        (
+            request.retry.is_some(),
+            crate::retry_caprichio::CONTRACT,
+            "retry",
+        ),
+        (
+            request.filesystem.is_some(),
+            crate::filesystem_caprichio::CONTRACT,
+            "filesystem",
+        ),
+        (
+            request.http.is_some(),
+            crate::http_caprichio::CONTRACT,
+            "http",
+        ),
+        (
+            request.stream.is_some(),
+            crate::stream_caprichio::CONTRACT,
+            "stream",
+        ),
+        (
+            request.compression.is_some(),
+            crate::compression_caprichio::CONTRACT,
+            "compression",
+        ),
+        (
+            request.batching.is_some(),
+            crate::batching_caprichio::CONTRACT,
+            "batching",
+        ),
+        (
+            request.deadline.is_some(),
+            crate::deadline_caprichio::CONTRACT,
+            "deadline",
+        ),
+        (
+            request.direct_tuning.is_some(),
+            crate::direct_tuning_caprichio::CONTRACT,
+            "direct_tuning",
+        ),
+        (request.csv.is_some(), crate::csv_caprichio::CONTRACT, "csv"),
+        (
+            request.priority.is_some(),
+            crate::priority_caprichio::CONTRACT,
+            "priority",
+        ),
+        (
+            request.parallelism.is_some(),
+            crate::parallelism_caprichio::CONTRACT,
+            "parallelism",
+        ),
+        (
+            request.input_validation.is_some(),
+            crate::input_validation_caprichio::CONTRACT,
+            "input_validation",
+        ),
+        (
+            request.keychain.is_some(),
+            crate::keychain_caprichio::CONTRACT,
+            "keychain",
+        ),
+        (
+            request.mediatek_neural_accel.is_some(),
+            crate::mediatek_accelerator_caprichio::CONTRACT,
+            "mediatek_neural_accel",
+        ),
+        (
+            request.tensor_neural_accel.is_some(),
+            crate::tensor_accelerator_caprichio::CONTRACT,
+            "tensor_neural_accel",
+        ),
+        (
+            request.kirin_neural_accel.is_some(),
+            crate::kirin_accelerator_caprichio::CONTRACT,
+            "kirin_neural_accel",
+        ),
+        (
+            request.nvidia_cuda.is_some(),
+            crate::nvidia_accelerator_caprichio::CONTRACT,
+            "nvidia_cuda",
+        ),
+        (
+            request.amd_gpu.is_some(),
+            crate::amd_gpu_caprichio::CONTRACT,
+            "amd_gpu",
+        ),
+        (
+            request.amd_apu_gpu.is_some(),
+            crate::amd_apu_gpu_caprichio::CONTRACT,
+            "amd_apu_gpu",
+        ),
+        (
+            request.intel_gpu.is_some(),
+            crate::intel_gpu_caprichio::CONTRACT,
+            "intel_gpu",
+        ),
+        (
+            request.snapdragon_neural_accel.is_some(),
+            crate::snapdragon_accelerator_caprichio::CONTRACT,
+            "snapdragon_neural_accel",
+        ),
+        (
+            request.exynos_neural_accel.is_some(),
+            crate::exynos_accelerator_caprichio::CONTRACT,
+            "exynos_neural_accel",
+        ),
+        (
+            request.apple_a_neural_accel.is_some(),
+            crate::apple_a_caprichio::CONTRACT,
+            "apple_a_neural_accel",
+        ),
+        (
+            request.apple_m_neural_accel.is_some(),
+            crate::apple_m_caprichio::CONTRACT,
+            "apple_m_neural_accel",
+        ),
+        (
+            request.amd_desktop.is_some(),
+            crate::amd_desktop_caprichio::CONTRACT,
+            "amd_desktop",
+        ),
+        (
+            request.amd_apu.is_some(),
+            crate::amd_apu_caprichio::CONTRACT,
+            "amd_apu",
+        ),
+        (
+            request.amd_threadripper.is_some(),
+            crate::amd_threadripper_caprichio::CONTRACT,
+            "amd_threadripper",
+        ),
+        (
+            request.amd_epyc.is_some(),
+            crate::amd_epyc_caprichio::CONTRACT,
+            "amd_epyc",
+        ),
+        (
+            request.intel_desktop.is_some(),
+            crate::intel_desktop_caprichio::CONTRACT,
+            "intel_desktop",
+        ),
+        (
+            request.intel_mobile.is_some(),
+            crate::intel_mobile_caprichio::CONTRACT,
+            "intel_mobile",
+        ),
+        (
+            request.intel_xeon.is_some(),
+            crate::intel_xeon_caprichio::CONTRACT,
+            "intel_xeon",
+        ),
+        (
+            request.metal_compute.is_some(),
+            crate::metal_caprichio::CONTRACT,
+            "metal_compute",
+        ),
+        (
+            request.touch_id.is_some(),
+            crate::touch_id_caprichio::CONTRACT,
+            "touch_id",
+        ),
+        (
+            request.face_id.is_some(),
+            crate::face_id_caprichio::CONTRACT,
+            "face_id",
+        ),
+        (
+            request.apple_pay.is_some(),
+            crate::apple_pay_caprichio::CONTRACT,
+            "apple_pay",
+        ),
+        (
+            request.windows_hello.is_some(),
+            crate::windows_hello_caprichio::CONTRACT,
+            "windows_hello",
+        ),
+        (
+            request.google_pay.is_some(),
+            crate::google_pay_caprichio::CONTRACT,
+            "google_pay",
+        ),
+        (
+            request.samsung_pay.is_some(),
+            crate::samsung_pay_caprichio::CONTRACT,
+            "samsung_pay",
+        ),
+        (
+            request.bluetooth_central.is_some(),
+            crate::bluetooth_caprichio::CONTRACT,
+            "bluetooth_central",
+        ),
+        (
+            request.bluetooth_gatt.is_some(),
+            crate::bluetooth_control_caprichio::CONTRACT,
+            "bluetooth_gatt",
+        ),
+        (
+            request.bluetooth_stream.is_some(),
+            crate::bluetooth_stream_caprichio::CONTRACT,
+            "bluetooth_stream",
+        ),
+        (
+            request.bluetooth_guard.is_some(),
+            crate::bluetooth_guard_caprichio::CONTRACT,
+            "bluetooth_guard",
+        ),
+        (
+            request.bluetooth_continuity.is_some(),
+            crate::bluetooth_continuity_caprichio::CONTRACT,
+            "bluetooth_continuity",
+        ),
+        (
+            request.bluetooth_access.is_some(),
+            crate::bluetooth_access_caprichio::CONTRACT,
+            "bluetooth_access",
+        ),
+        (
+            request.bluetooth_profile.is_some(),
+            crate::bluetooth_profile_caprichio::CONTRACT,
+            "bluetooth_profile",
+        ),
+    ];
+    for (is_some, contract, kind) in declarations {
+        if is_some && !ordered.contains(contract) {
+            return Err(NegotiationError::UnexpectedDeclaration { kind });
+        }
     }
-    if request.storage.is_some() && !needs_storage {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "storage" });
-    }
-    if request.memory.is_some() && !needs_memory {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "memory" });
-    }
-    if request.compute.is_some() && !needs_compute {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "compute" });
-    }
-    if request.data.is_some() && !needs_data {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "data" });
-    }
-    if request.progress.is_some() && !needs_progress {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "progress" });
-    }
-    if request.checksum.is_some() && !needs_checksum {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "checksum" });
-    }
-    if request.retry.is_some() && !needs_retry {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "retry" });
-    }
-    if request.filesystem.is_some() && !needs_filesystem {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "filesystem" });
-    }
-    if request.http.is_some() && !needs_http {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "http" });
-    }
-    if request.stream.is_some() && !needs_stream {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "stream" });
-    }
-    if request.compression.is_some() && !needs_compression {
+
+    // Per-model accelerator contracts are catalog identities, not
+    // registry-negotiable (GSSH/5 spec, docs/gssh/GSSH-5.md); a supplied
+    // declaration is refused, never dropped.
+    if request.accelerator_model.is_some() {
         return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "compression",
-        });
-    }
-    if request.batching.is_some() && !needs_batching {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "batching" });
-    }
-    if request.deadline.is_some() && !needs_deadline {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "deadline" });
-    }
-    if request.csv.is_some() && !needs_csv {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "csv" });
-    }
-    if request.priority.is_some() && !needs_priority {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "priority" });
-    }
-    if request.parallelism.is_some() && !needs_parallelism {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "parallelism",
-        });
-    }
-    if request.input_validation.is_some() && !needs_input_validation {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "input_validation",
-        });
-    }
-    if request.keychain.is_some() && !needs_keychain {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "keychain" });
-    }
-    if request.mediatek_neural_accel.is_some() && !needs_mediatek_neural_accel {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "mediatek_neural_accel",
-        });
-    }
-    if request.tensor_neural_accel.is_some() && !needs_tensor_neural_accel {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "tensor_neural_accel",
-        });
-    }
-    if request.kirin_neural_accel.is_some() && !needs_kirin_neural_accel {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "kirin_neural_accel",
-        });
-    }
-    if request.nvidia_cuda.is_some() && !needs_nvidia_cuda {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "nvidia_cuda",
-        });
-    }
-    if request.snapdragon_neural_accel.is_some() && !needs_snapdragon_accelerator {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "snapdragon_neural_accel",
-        });
-    }
-    if request.exynos_neural_accel.is_some() && !needs_exynos_accelerator {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "exynos_neural_accel",
-        });
-    }
-    if request.amd_desktop.is_some() && !needs_amd_desktop {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "amd_desktop",
-        });
-    }
-    if request.amd_apu.is_some() && !needs_amd_apu {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "amd_apu" });
-    }
-    if request.amd_threadripper.is_some() && !needs_amd_threadripper {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "amd_threadripper",
-        });
-    }
-    if request.amd_epyc.is_some() && !needs_amd_epyc {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "amd_epyc" });
-    }
-    if request.intel_desktop.is_some() && !needs_intel_desktop {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "intel_desktop",
-        });
-    }
-    if request.intel_mobile.is_some() && !needs_intel_mobile {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "intel_mobile",
-        });
-    }
-    if request.intel_xeon.is_some() && !needs_intel_xeon {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "intel_xeon" });
-    }
-    if request.metal_compute.is_some() && !needs_metal {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "metal_compute",
-        });
-    }
-    if request.touch_id.is_some() && !needs_touch_id {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "touch_id" });
-    }
-    if request.face_id.is_some() && !needs_face_id {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "face_id" });
-    }
-    if request.apple_pay.is_some() && !needs_apple_pay {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "apple_pay" });
-    }
-    if request.windows_hello.is_some() && !needs_windows_hello {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "windows_hello",
-        });
-    }
-    if request.google_pay.is_some() && !needs_google_pay {
-        return Err(NegotiationError::UnexpectedDeclaration { kind: "google_pay" });
-    }
-    if request.samsung_pay.is_some() && !needs_samsung_pay {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "samsung_pay",
-        });
-    }
-    if request.bluetooth_central.is_some() && !needs_bluetooth_central {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_central",
-        });
-    }
-    if request.bluetooth_gatt.is_some() && !needs_bluetooth_gatt {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_gatt",
-        });
-    }
-    if request.bluetooth_stream.is_some() && !needs_bluetooth_stream {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_stream",
-        });
-    }
-    if request.bluetooth_guard.is_some() && !needs_bluetooth_guard {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_guard",
-        });
-    }
-    if request.bluetooth_continuity.is_some() && !needs_bluetooth_continuity {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_continuity",
-        });
-    }
-    if request.bluetooth_access.is_some() && !needs_bluetooth_access {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_access",
-        });
-    }
-    if request.bluetooth_profile.is_some() && !needs_bluetooth_profile {
-        return Err(NegotiationError::UnexpectedDeclaration {
-            kind: "bluetooth_profile",
+            kind: "accelerator_model",
         });
     }
 
@@ -357,606 +385,569 @@ pub fn negotiate(
                 )
             }
             crate::data_caprichio::CONTRACT => {
-                let declaration = request.data.ok_or(NegotiationError::MissingDeclaration {
-                    capability: crate::data_caprichio::CONTRACT,
-                })?;
-                let ir = declaration.normalize().map_err(NegotiationError::Data)?;
-                Artifact::Data(
-                    ir.lower_checked(host.data_host)
-                        .map_err(NegotiationError::Data)?,
-                )
+                checked_arm_single!(request, host, data_caprichio, data, Data, Data, data_host,)
             }
             crate::progress_caprichio::CONTRACT => {
-                let declaration = request
-                    .progress
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::progress_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Progress)?;
-                Artifact::Progress(
-                    ir.lower_checked(host.progress_target, host.progress_runtime)
-                        .map_err(NegotiationError::Progress)?,
+                checked_arm!(
+                    request,
+                    host,
+                    progress_caprichio,
+                    progress,
+                    Progress,
+                    Progress,
+                    progress_target,
+                    progress_runtime,
                 )
             }
             crate::checksum_caprichio::CONTRACT => {
-                let declaration = request
-                    .checksum
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::checksum_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Checksum)?;
-                Artifact::Checksum(
-                    ir.lower_checked(host.checksum_host)
-                        .map_err(NegotiationError::Checksum)?,
+                checked_arm_single!(
+                    request,
+                    host,
+                    checksum_caprichio,
+                    checksum,
+                    Checksum,
+                    Checksum,
+                    checksum_host,
                 )
             }
             crate::retry_caprichio::CONTRACT => {
-                let declaration = request.retry.ok_or(NegotiationError::MissingDeclaration {
-                    capability: crate::retry_caprichio::CONTRACT,
-                })?;
-                let ir = declaration.normalize().map_err(NegotiationError::Retry)?;
-                Artifact::Retry(
-                    ir.lower_checked(host.retry_target, host.retry_runtime)
-                        .map_err(NegotiationError::Retry)?,
+                checked_arm!(
+                    request,
+                    host,
+                    retry_caprichio,
+                    retry,
+                    Retry,
+                    Retry,
+                    retry_target,
+                    retry_runtime,
                 )
             }
             crate::filesystem_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .filesystem
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::filesystem_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Filesystem)?;
-                Artifact::Filesystem(
-                    ir.lower_checked(host.filesystem_target, host.filesystem_host)
-                        .map_err(NegotiationError::Filesystem)?,
+                checked_arm!(
+                    request,
+                    host,
+                    filesystem_caprichio,
+                    filesystem,
+                    Filesystem,
+                    Filesystem,
+                    filesystem_target,
+                    filesystem_host,
                 )
             }
             crate::http_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .http
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::http_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration.normalize().map_err(NegotiationError::Http)?;
-                Artifact::Http(
-                    ir.lower_checked(host.http_target, host.http_runtime)
-                        .map_err(NegotiationError::Http)?,
+                checked_arm!(
+                    request,
+                    host,
+                    http_caprichio,
+                    http,
+                    Http,
+                    Http,
+                    http_target,
+                    http_runtime,
                 )
             }
             crate::stream_caprichio::CONTRACT => {
-                let declaration = request.stream.ok_or(NegotiationError::MissingDeclaration {
-                    capability: crate::stream_caprichio::CONTRACT,
-                })?;
-                let ir = declaration.normalize().map_err(NegotiationError::Stream)?;
-                Artifact::Stream(
-                    ir.lower_checked(host.stream_target, host.stream_runtime)
-                        .map_err(NegotiationError::Stream)?,
+                checked_arm!(
+                    request,
+                    host,
+                    stream_caprichio,
+                    stream,
+                    Stream,
+                    Stream,
+                    stream_target,
+                    stream_runtime,
                 )
             }
             crate::compression_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .compression
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::compression_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Compression)?;
-                Artifact::Compression(
-                    ir.lower_checked(host.compression_target, host.compression_host)
-                        .map_err(NegotiationError::Compression)?,
+                checked_arm!(
+                    request,
+                    host,
+                    compression_caprichio,
+                    compression,
+                    Compression,
+                    Compression,
+                    compression_target,
+                    compression_host,
                 )
             }
             crate::batching_caprichio::CONTRACT => {
-                let declaration = request
-                    .batching
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::batching_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Batching)?;
-                Artifact::Batching(
-                    ir.lower_checked(host.batching_target, host.batching_runtime)
-                        .map_err(NegotiationError::Batching)?,
+                checked_arm!(
+                    request,
+                    host,
+                    batching_caprichio,
+                    batching,
+                    Batching,
+                    Batching,
+                    batching_target,
+                    batching_runtime,
                 )
             }
             crate::deadline_caprichio::CONTRACT => {
-                let declaration = request
-                    .deadline
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::deadline_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Deadline)?;
-                Artifact::Deadline(
-                    ir.lower_checked(host.deadline_target, host.deadline_runtime)
-                        .map_err(NegotiationError::Deadline)?,
+                checked_arm!(
+                    request,
+                    host,
+                    deadline_caprichio,
+                    deadline,
+                    Deadline,
+                    Deadline,
+                    deadline_target,
+                    deadline_runtime,
+                )
+            }
+            crate::direct_tuning_caprichio::CONTRACT => {
+                checked_arm!(
+                    request,
+                    host,
+                    direct_tuning_caprichio,
+                    direct_tuning,
+                    DirectTuning,
+                    DirectTuning,
+                    direct_tuning_target,
+                    direct_tuning_runtime,
                 )
             }
             crate::csv_caprichio::CONTRACT => {
-                let declaration = request.csv.ok_or(NegotiationError::MissingDeclaration {
-                    capability: crate::csv_caprichio::CONTRACT,
-                })?;
-                let ir = declaration.normalize().map_err(NegotiationError::Csv)?;
-                Artifact::Csv(
-                    ir.lower_checked(host.csv_target, host.csv_host)
-                        .map_err(NegotiationError::Csv)?,
+                checked_arm!(
+                    request,
+                    host,
+                    csv_caprichio,
+                    csv,
+                    Csv,
+                    Csv,
+                    csv_target,
+                    csv_host,
                 )
             }
             crate::priority_caprichio::CONTRACT => {
-                let declaration = request
-                    .priority
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::priority_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Priority)?;
-                Artifact::Priority(
-                    ir.lower_checked(host.priority_target, host.priority_host)
-                        .map_err(NegotiationError::Priority)?,
+                checked_arm!(
+                    request,
+                    host,
+                    priority_caprichio,
+                    priority,
+                    Priority,
+                    Priority,
+                    priority_target,
+                    priority_host,
                 )
             }
             crate::parallelism_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .parallelism
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::parallelism_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Parallelism)?;
-                Artifact::Parallelism(
-                    ir.lower_checked(host.parallelism_target, host.parallelism_runtime)
-                        .map_err(NegotiationError::Parallelism)?,
+                checked_arm!(
+                    request,
+                    host,
+                    parallelism_caprichio,
+                    parallelism,
+                    Parallelism,
+                    Parallelism,
+                    parallelism_target,
+                    parallelism_runtime,
                 )
             }
             crate::input_validation_caprichio::CONTRACT => {
-                let declaration = request.input_validation.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::input_validation_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::InputValidation)?;
-                Artifact::InputValidation(
-                    ir.lower_checked(host.input_validation_target, host.input_validation_host)
-                        .map_err(NegotiationError::InputValidation)?,
+                checked_arm!(
+                    request,
+                    host,
+                    input_validation_caprichio,
+                    input_validation,
+                    InputValidation,
+                    InputValidation,
+                    input_validation_target,
+                    input_validation_host,
                 )
             }
             crate::keychain_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .keychain
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::keychain_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Keychain)?;
-                Artifact::Keychain(
-                    ir.lower_checked(host.keychain_target, host.keychain_host)
-                        .map_err(NegotiationError::Keychain)?,
+                checked_arm!(
+                    request,
+                    host,
+                    keychain_caprichio,
+                    keychain,
+                    Keychain,
+                    Keychain,
+                    keychain_target,
+                    keychain_host,
                 )
             }
             crate::mediatek_accelerator_caprichio::CONTRACT => {
-                let declaration = request.mediatek_neural_accel.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::mediatek_accelerator_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::MediaTekAccelerator)?;
-                Artifact::MediaTekAccelerator(
-                    ir.lower_checked(
-                        host.mediatek_neural_accel_target,
-                        host.mediatek_neural_accel_host,
-                    )
-                    .map_err(NegotiationError::MediaTekAccelerator)?,
+                checked_arm!(
+                    request,
+                    host,
+                    mediatek_accelerator_caprichio,
+                    mediatek_neural_accel,
+                    MediaTekAccelerator,
+                    MediaTekAccelerator,
+                    mediatek_neural_accel_target,
+                    mediatek_neural_accel_host,
                 )
             }
             crate::tensor_accelerator_caprichio::CONTRACT => {
-                let declaration = request.tensor_neural_accel.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::tensor_accelerator_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::TensorAccelerator)?;
-                Artifact::TensorAccelerator(
-                    ir.lower_checked(
-                        host.tensor_neural_accel_target,
-                        host.tensor_neural_accel_host,
-                    )
-                    .map_err(NegotiationError::TensorAccelerator)?,
+                checked_arm!(
+                    request,
+                    host,
+                    tensor_accelerator_caprichio,
+                    tensor_neural_accel,
+                    TensorAccelerator,
+                    TensorAccelerator,
+                    tensor_neural_accel_target,
+                    tensor_neural_accel_host,
                 )
             }
             crate::kirin_accelerator_caprichio::CONTRACT => {
-                let declaration = request.kirin_neural_accel.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::kirin_accelerator_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::KirinAccelerator)?;
-                Artifact::KirinAccelerator(
-                    ir.lower_checked(host.kirin_neural_accel_target, host.kirin_neural_accel_host)
-                        .map_err(NegotiationError::KirinAccelerator)?,
+                checked_arm!(
+                    request,
+                    host,
+                    kirin_accelerator_caprichio,
+                    kirin_neural_accel,
+                    KirinAccelerator,
+                    KirinAccelerator,
+                    kirin_neural_accel_target,
+                    kirin_neural_accel_host,
                 )
             }
             crate::nvidia_accelerator_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .nvidia_cuda
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::nvidia_accelerator_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::NvidiaCuda)?;
-                Artifact::NvidiaCuda(
-                    ir.lower_checked(host.nvidia_cuda_target, host.nvidia_cuda_host)
-                        .map_err(NegotiationError::NvidiaCuda)?,
+                checked_arm!(
+                    request,
+                    host,
+                    nvidia_accelerator_caprichio,
+                    nvidia_cuda,
+                    NvidiaCuda,
+                    NvidiaCuda,
+                    nvidia_cuda_target,
+                    nvidia_cuda_host,
                 )
             }
             crate::snapdragon_accelerator_caprichio::CONTRACT => {
-                let declaration = request.snapdragon_neural_accel.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::snapdragon_accelerator_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::SnapdragonAccelerator)?;
-                Artifact::SnapdragonAccelerator(
-                    ir.lower_checked(
-                        host.snapdragon_accelerator_target,
-                        host.snapdragon_accelerator_host,
-                    )
-                    .map_err(NegotiationError::SnapdragonAccelerator)?,
+                checked_arm!(
+                    request,
+                    host,
+                    snapdragon_accelerator_caprichio,
+                    snapdragon_neural_accel,
+                    SnapdragonAccelerator,
+                    SnapdragonAccelerator,
+                    snapdragon_accelerator_target,
+                    snapdragon_accelerator_host,
                 )
             }
             crate::exynos_accelerator_caprichio::CONTRACT => {
-                let declaration = request.exynos_neural_accel.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::exynos_accelerator_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::ExynosAccelerator)?;
-                Artifact::ExynosAccelerator(
-                    ir.lower_checked(host.exynos_accelerator_target, host.exynos_accelerator_host)
-                        .map_err(NegotiationError::ExynosAccelerator)?,
+                checked_arm!(
+                    request,
+                    host,
+                    exynos_accelerator_caprichio,
+                    exynos_neural_accel,
+                    ExynosAccelerator,
+                    ExynosAccelerator,
+                    exynos_accelerator_target,
+                    exynos_accelerator_host,
+                )
+            }
+            crate::apple_a_caprichio::CONTRACT => {
+                checked_arm!(
+                    request,
+                    host,
+                    apple_a_caprichio,
+                    apple_a_neural_accel,
+                    AppleAAccelerator,
+                    AppleAAccelerator,
+                    apple_a_accelerator_target,
+                    apple_a_accelerator_host,
+                )
+            }
+            crate::apple_m_caprichio::CONTRACT => {
+                checked_arm!(
+                    request,
+                    host,
+                    apple_m_caprichio,
+                    apple_m_neural_accel,
+                    AppleMAccelerator,
+                    AppleMAccelerator,
+                    apple_m_accelerator_target,
+                    apple_m_accelerator_host,
                 )
             }
             crate::amd_desktop_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .amd_desktop
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::amd_desktop_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::AmdDesktop)?;
-                Artifact::AmdDesktop(
-                    ir.lower_checked(host.amd_desktop_target, host.amd_desktop_host)
-                        .map_err(NegotiationError::AmdDesktop)?,
+                checked_arm!(
+                    request,
+                    host,
+                    amd_desktop_caprichio,
+                    amd_desktop,
+                    AmdDesktop,
+                    AmdDesktop,
+                    amd_desktop_target,
+                    amd_desktop_host,
                 )
             }
             crate::amd_apu_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .amd_apu
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::amd_apu_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration.normalize().map_err(NegotiationError::AmdApu)?;
-                Artifact::AmdApu(
-                    ir.lower_checked(host.amd_apu_target, host.amd_apu_host)
-                        .map_err(NegotiationError::AmdApu)?,
+                checked_arm!(
+                    request,
+                    host,
+                    amd_apu_caprichio,
+                    amd_apu,
+                    AmdApu,
+                    AmdApu,
+                    amd_apu_target,
+                    amd_apu_host,
                 )
             }
             crate::amd_threadripper_caprichio::CONTRACT => {
-                let declaration = request.amd_threadripper.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::amd_threadripper_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::AmdThreadripper)?;
-                Artifact::AmdThreadripper(
-                    ir.lower_checked(host.amd_threadripper_target, host.amd_threadripper_host)
-                        .map_err(NegotiationError::AmdThreadripper)?,
+                checked_arm!(
+                    request,
+                    host,
+                    amd_threadripper_caprichio,
+                    amd_threadripper,
+                    AmdThreadripper,
+                    AmdThreadripper,
+                    amd_threadripper_target,
+                    amd_threadripper_host,
                 )
             }
             crate::amd_epyc_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .amd_epyc
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::amd_epyc_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration.normalize().map_err(NegotiationError::AmdEpyc)?;
-                Artifact::AmdEpyc(
-                    ir.lower_checked(host.amd_epyc_target, host.amd_epyc_host)
-                        .map_err(NegotiationError::AmdEpyc)?,
+                checked_arm!(
+                    request,
+                    host,
+                    amd_epyc_caprichio,
+                    amd_epyc,
+                    AmdEpyc,
+                    AmdEpyc,
+                    amd_epyc_target,
+                    amd_epyc_host,
                 )
             }
             crate::intel_desktop_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .intel_desktop
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::intel_desktop_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::IntelDesktop)?;
-                Artifact::IntelDesktop(
-                    ir.lower_checked(host.intel_desktop_target, host.intel_desktop_host)
-                        .map_err(NegotiationError::IntelDesktop)?,
+                checked_arm!(
+                    request,
+                    host,
+                    intel_desktop_caprichio,
+                    intel_desktop,
+                    IntelDesktop,
+                    IntelDesktop,
+                    intel_desktop_target,
+                    intel_desktop_host,
                 )
             }
             crate::intel_mobile_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .intel_mobile
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::intel_mobile_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::IntelMobile)?;
-                Artifact::IntelMobile(
-                    ir.lower_checked(host.intel_mobile_target, host.intel_mobile_host)
-                        .map_err(NegotiationError::IntelMobile)?,
+                checked_arm!(
+                    request,
+                    host,
+                    intel_mobile_caprichio,
+                    intel_mobile,
+                    IntelMobile,
+                    IntelMobile,
+                    intel_mobile_target,
+                    intel_mobile_host,
                 )
             }
             crate::intel_xeon_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .intel_xeon
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::intel_xeon_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::IntelXeon)?;
-                Artifact::IntelXeon(
-                    ir.lower_checked(host.intel_xeon_target, host.intel_xeon_host)
-                        .map_err(NegotiationError::IntelXeon)?,
+                checked_arm!(
+                    request,
+                    host,
+                    intel_xeon_caprichio,
+                    intel_xeon,
+                    IntelXeon,
+                    IntelXeon,
+                    intel_xeon_target,
+                    intel_xeon_host,
+                )
+            }
+            crate::amd_gpu_caprichio::CONTRACT => {
+                checked_arm!(
+                    request,
+                    host,
+                    amd_gpu_caprichio,
+                    amd_gpu,
+                    AmdGpu,
+                    AmdGpu,
+                    amd_gpu_target,
+                    amd_gpu_host,
+                )
+            }
+            crate::amd_apu_gpu_caprichio::CONTRACT => {
+                checked_arm!(
+                    request,
+                    host,
+                    amd_apu_gpu_caprichio,
+                    amd_apu_gpu,
+                    AmdApuGpu,
+                    AmdApuGpu,
+                    amd_apu_gpu_target,
+                    amd_apu_gpu_host,
+                )
+            }
+            crate::intel_gpu_caprichio::CONTRACT => {
+                checked_arm!(
+                    request,
+                    host,
+                    intel_gpu_caprichio,
+                    intel_gpu,
+                    IntelGpu,
+                    IntelGpu,
+                    intel_gpu_target,
+                    intel_gpu_host,
                 )
             }
             crate::metal_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .metal_compute
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::metal_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration.normalize().map_err(NegotiationError::Metal)?;
-                Artifact::Metal(
-                    ir.lower_checked(host.metal_target, host.metal_runtime)
-                        .map_err(NegotiationError::Metal)?,
+                checked_arm!(
+                    request,
+                    host,
+                    metal_caprichio,
+                    metal_compute,
+                    Metal,
+                    Metal,
+                    metal_target,
+                    metal_runtime,
                 )
             }
             crate::touch_id_caprichio::CONTRACT => {
-                let declaration = request
-                    .touch_id
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::touch_id_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration.normalize().map_err(NegotiationError::TouchId)?;
-                Artifact::TouchId(
-                    ir.lower_checked(host.touch_id_target, host.touch_id_host)
-                        .map_err(NegotiationError::TouchId)?,
+                checked_arm!(
+                    request,
+                    host,
+                    touch_id_caprichio,
+                    touch_id,
+                    TouchId,
+                    TouchId,
+                    touch_id_target,
+                    touch_id_host,
                 )
             }
             crate::face_id_caprichio::CONTRACT => {
-                let declaration = request
-                    .face_id
-                    .ok_or(NegotiationError::MissingDeclaration {
-                        capability: crate::face_id_caprichio::CONTRACT,
-                    })?;
-                let ir = declaration.normalize().map_err(NegotiationError::FaceId)?;
-                Artifact::FaceId(
-                    ir.lower_checked(host.face_id_target, host.face_id_host)
-                        .map_err(NegotiationError::FaceId)?,
+                checked_arm!(
+                    request,
+                    host,
+                    face_id_caprichio,
+                    face_id,
+                    FaceId,
+                    FaceId,
+                    face_id_target,
+                    face_id_host,
                 )
             }
             crate::apple_pay_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .apple_pay
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::apple_pay_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::ApplePay)?;
-                Artifact::ApplePay(
-                    ir.lower_checked(host.apple_pay_target, host.apple_pay_host)
-                        .map_err(NegotiationError::ApplePay)?,
+                checked_arm!(
+                    request,
+                    host,
+                    apple_pay_caprichio,
+                    apple_pay,
+                    ApplePay,
+                    ApplePay,
+                    apple_pay_target,
+                    apple_pay_host,
                 )
             }
             crate::windows_hello_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .windows_hello
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::windows_hello_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::WindowsHello)?;
-                Artifact::WindowsHello(
-                    ir.lower_checked(host.windows_hello_target, host.windows_hello_host)
-                        .map_err(NegotiationError::WindowsHello)?,
+                checked_arm!(
+                    request,
+                    host,
+                    windows_hello_caprichio,
+                    windows_hello,
+                    WindowsHello,
+                    WindowsHello,
+                    windows_hello_target,
+                    windows_hello_host,
                 )
             }
             crate::google_pay_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .google_pay
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::google_pay_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::GooglePay)?;
-                Artifact::GooglePay(
-                    ir.lower_checked(host.google_pay_target, host.google_pay_host)
-                        .map_err(NegotiationError::GooglePay)?,
+                checked_arm!(
+                    request,
+                    host,
+                    google_pay_caprichio,
+                    google_pay,
+                    GooglePay,
+                    GooglePay,
+                    google_pay_target,
+                    google_pay_host,
                 )
             }
             crate::samsung_pay_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .samsung_pay
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::samsung_pay_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::SamsungPay)?;
-                Artifact::SamsungPay(
-                    ir.lower_checked(host.samsung_pay_target, host.samsung_pay_host)
-                        .map_err(NegotiationError::SamsungPay)?,
+                checked_arm!(
+                    request,
+                    host,
+                    samsung_pay_caprichio,
+                    samsung_pay,
+                    SamsungPay,
+                    SamsungPay,
+                    samsung_pay_target,
+                    samsung_pay_host,
                 )
             }
             crate::bluetooth_caprichio::CONTRACT => {
-                let declaration = request.bluetooth_central.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::bluetooth_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::Bluetooth)?;
-                Artifact::Bluetooth(
-                    ir.lower_checked(host.bluetooth_central_target, host.bluetooth_central_host)
-                        .map_err(NegotiationError::Bluetooth)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_caprichio,
+                    bluetooth_central,
+                    Bluetooth,
+                    Bluetooth,
+                    bluetooth_central_target,
+                    bluetooth_central_host,
                 )
             }
             crate::bluetooth_control_caprichio::CONTRACT => {
-                let declaration =
-                    request
-                        .bluetooth_gatt
-                        .clone()
-                        .ok_or(NegotiationError::MissingDeclaration {
-                            capability: crate::bluetooth_control_caprichio::CONTRACT,
-                        })?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::BluetoothGatt)?;
-                Artifact::BluetoothGatt(
-                    ir.lower_checked(host.bluetooth_gatt_target, host.bluetooth_gatt_host)
-                        .map_err(NegotiationError::BluetoothGatt)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_control_caprichio,
+                    bluetooth_gatt,
+                    BluetoothGatt,
+                    BluetoothGatt,
+                    bluetooth_gatt_target,
+                    bluetooth_gatt_host,
                 )
             }
             crate::bluetooth_stream_caprichio::CONTRACT => {
-                let declaration = request.bluetooth_stream.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::bluetooth_stream_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::BluetoothStream)?;
-                Artifact::BluetoothStream(
-                    ir.lower_checked(host.bluetooth_stream_target, host.bluetooth_stream_host)
-                        .map_err(NegotiationError::BluetoothStream)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_stream_caprichio,
+                    bluetooth_stream,
+                    BluetoothStream,
+                    BluetoothStream,
+                    bluetooth_stream_target,
+                    bluetooth_stream_host,
                 )
             }
             crate::bluetooth_guard_caprichio::CONTRACT => {
-                let declaration = request.bluetooth_guard.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::bluetooth_guard_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::BluetoothGuard)?;
-                Artifact::BluetoothGuard(
-                    ir.lower_checked(host.bluetooth_guard_target, host.bluetooth_guard_host)
-                        .map_err(NegotiationError::BluetoothGuard)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_guard_caprichio,
+                    bluetooth_guard,
+                    BluetoothGuard,
+                    BluetoothGuard,
+                    bluetooth_guard_target,
+                    bluetooth_guard_host,
                 )
             }
             crate::bluetooth_continuity_caprichio::CONTRACT => {
-                let declaration = request.bluetooth_continuity.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::bluetooth_continuity_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::BluetoothContinuity)?;
-                Artifact::BluetoothContinuity(
-                    ir.lower_checked(
-                        host.bluetooth_continuity_target,
-                        host.bluetooth_continuity_host,
-                    )
-                    .map_err(NegotiationError::BluetoothContinuity)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_continuity_caprichio,
+                    bluetooth_continuity,
+                    BluetoothContinuity,
+                    BluetoothContinuity,
+                    bluetooth_continuity_target,
+                    bluetooth_continuity_host,
                 )
             }
             crate::bluetooth_access_caprichio::CONTRACT => {
-                let declaration = request.bluetooth_access.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::bluetooth_access_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::BluetoothAccess)?;
-                Artifact::BluetoothAccess(
-                    ir.lower_checked(host.bluetooth_access_target, host.bluetooth_access_host)
-                        .map_err(NegotiationError::BluetoothAccess)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_access_caprichio,
+                    bluetooth_access,
+                    BluetoothAccess,
+                    BluetoothAccess,
+                    bluetooth_access_target,
+                    bluetooth_access_host,
                 )
             }
             crate::bluetooth_profile_caprichio::CONTRACT => {
-                let declaration = request.bluetooth_profile.clone().ok_or(
-                    NegotiationError::MissingDeclaration {
-                        capability: crate::bluetooth_profile_caprichio::CONTRACT,
-                    },
-                )?;
-                let ir = declaration
-                    .normalize()
-                    .map_err(NegotiationError::BluetoothProfile)?;
-                Artifact::BluetoothProfile(
-                    ir.lower_checked(host.bluetooth_profile_target, host.bluetooth_profile_host)
-                        .map_err(NegotiationError::BluetoothProfile)?,
+                checked_arm!(
+                    request,
+                    host,
+                    bluetooth_profile_caprichio,
+                    bluetooth_profile,
+                    BluetoothProfile,
+                    BluetoothProfile,
+                    bluetooth_profile_target,
+                    bluetooth_profile_host,
                 )
             }
             _ => unreachable!("request IDs validated before lowering"),

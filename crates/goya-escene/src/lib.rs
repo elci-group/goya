@@ -18,6 +18,7 @@ pub mod render;
 pub mod rules;
 pub mod source;
 pub mod build;
+pub mod payloads;
 pub mod validate;
 
 pub use canonical::canonical_json;

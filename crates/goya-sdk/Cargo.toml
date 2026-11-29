@@ -14,6 +14,9 @@ goya-runtime.workspace = true
 goya-state.workspace = true
 goya-executable.workspace = true
 goya-vee.workspace = true
+goya-escene = { path = "../goya-escene" }
+serde_json = "1"
 
 [dev-dependencies]
 sha2 = "0.10"
+tempfile = "3"

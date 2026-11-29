@@ -102,7 +102,7 @@ fn inspect(args: &[String]) -> Result<(), String> {
         .cloned()
         .collect();
     let shown = if class_filter.is_some() || annotations.len() != artefact.annotations.len() {
-        goya_escene::render_projection(&artefact.source, &annotations, RenderProfile::Standard).map_err(|e| e)?
+        goya_escene::render_projection(&artefact.source, &annotations, RenderProfile::Standard)?
     } else {
         artefact.projection.content.clone()
     };

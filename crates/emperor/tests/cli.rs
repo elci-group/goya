@@ -141,8 +141,12 @@ fn benchmark_measures_oracle_and_elf_latency_with_machine_context() {
     let rustc = context["rustc"].as_str().unwrap_or("");
     assert!(rustc.starts_with("rustc "), "rustc context: {rustc}");
 
-    // Frame rate is never claimed, with or without a display.
-    assert_eq!(bench.json["frame_rate"]["status"], "BLOCKED");
+    // Frame rate is never fabricated: it is BLOCKED without a display and
+    // MEASURED when one is present (this host may run a live session).
+    assert!(matches!(
+        bench.json["frame_rate"]["status"].as_str(),
+        Some("BLOCKED") | Some("MEASURED")
+    ));
     let smoke = &bench.json["smoke_latency"];
     if smoke.get("runs_seconds").is_some() {
         assert_eq!(

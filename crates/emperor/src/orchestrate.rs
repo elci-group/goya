@@ -50,6 +50,60 @@ pub struct Invocation {
     pub desktop: Option<String>,
     /// Optional XDG config root used as the deterministic desktop theme input.
     pub config_root: Option<PathBuf>,
+    /// Disable `.escene` artefact generation (enabled by default).
+    pub escene_disabled: bool,
+}
+
+/// Emit the `.escene` artefact for a build. Enabled by default (ESC-INV-003);
+/// failure is reduced to a warning and never invalidates the build
+/// (ESC-INV-012). Evidence records only what the pipeline actually did.
+fn generate_escene(
+    invocation: &Invocation,
+    lowered: &Lowered,
+    code_generated: bool,
+    linked_digest: Option<&str>,
+    out: &Path,
+) {
+    use crate::escene;
+    if invocation.escene_disabled {
+        return;
+    }
+    let Some(scene) = invocation.scene.as_deref() else {
+        return;
+    };
+    let bytes = match fs::read(scene) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("warning: escene generation failed (build unaffected): cannot read scene: {error}");
+            return;
+        }
+    };
+    let lowering = lowered
+        .ir
+        .elements
+        .iter()
+        .map(|element| escene::LoweringObservation {
+            element_id: element.id.clone(),
+            span: (element.span_start, element.span_end),
+        })
+        .collect::<Vec<_>>();
+    match escene::generate(
+        scene,
+        &bytes,
+        &invocation.target,
+        &invocation.profile,
+        invocation.release,
+        invocation.window.as_str(),
+        &lowering,
+        code_generated,
+        linked_digest,
+        out,
+    ) {
+        Ok(path) => println!("escene: {}", path.display()),
+        Err(error) => {
+            eprintln!("warning: escene generation failed (build unaffected): {error}")
+        }
+    }
 }
 
 struct DesktopBuild {
@@ -304,6 +358,8 @@ fn build(invocation: Invocation) -> Run {
         invocation.release,
         invocation.window.as_str(),
     ) {
+        // §6.1: a blocked build still emits its partial artefact.
+        generate_escene(&invocation, &lowered, true, None, &out);
         let mut stages = Stages::new();
         push_admission(&mut stages, &lowered);
         stages.push(
@@ -350,6 +406,9 @@ fn build(invocation: Invocation) -> Run {
     }) {
         Ok(pair) => pair,
         Err(message) => {
+            // §6.1: a blocked build still emits its partial artefact; the ELF
+            // exists, so its digest is genuine evidence.
+            generate_escene(&invocation, &lowered, true, Some(&digest), &out);
             let mut stages = Stages::new();
             push_linked(&mut stages, &lowered);
             stages.push(Status::Fail, message.clone());
@@ -374,7 +433,7 @@ fn build(invocation: Invocation) -> Run {
         Err(fault) => return fault_run(&invocation, fault),
     };
     let window = invocation.window.as_str();
-    let cosmic_session_qualifies = desktop_build.as_ref().map_or(true, |desktop| {
+    let cosmic_session_qualifies = desktop_build.as_ref().is_none_or(|desktop| {
         desktop.session["qualifies"].as_bool().unwrap_or(false)
     });
     let smoke_eligible = display_ready(window) && cosmic_session_qualifies;
@@ -393,9 +452,8 @@ fn build(invocation: Invocation) -> Run {
             }
             Err(fault) => return fault_run(&invocation, fault),
         }
-    } else if display_ready(window) && !cosmic_session_qualifies {
-        ("blocked", String::new(), 3u8, Status::Blocked)
     } else {
+        // No display, or the session does not qualify: identical handling.
         ("blocked", String::new(), 3u8, Status::Blocked)
     };
     let conformance_detail = if conformance == Status::Pass {
@@ -484,6 +542,7 @@ fn build(invocation: Invocation) -> Run {
             );
         }
     }
+    generate_escene(&invocation, &lowered, true, Some(&digest), &out);
     body
 }
 
@@ -1404,8 +1463,8 @@ fn benchmark(invocation: Invocation) -> Run {
             stages.push(Status::NotApplicable, "benchmark does not repeat admission");
         } else {
             let mut detail = "the multi-machine matrix was not executed on this host".to_owned();
-            if frame_rate_runs.is_some() {
-                let stats = run_stats(frame_rate_runs.as_ref().expect("measured"));
+            if let Some(runs) = frame_rate_runs.as_ref() {
+                let stats = run_stats(runs);
                 detail = format!(
                     "frame rate over {}-frame --live pumps: min {:.1} fps median {:.1} fps; {}",
                     120, stats.min, stats.median, detail
@@ -2813,6 +2872,7 @@ mod tests {
             window: "wayland".into(),
             desktop: Some("cosmic".into()),
             config_root: Some(config_root),
+            escene_disabled: false,
         }
     }
 

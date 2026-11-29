@@ -79,6 +79,8 @@ fn parse(args: &[OsString]) -> Result<Invocation, Fault> {
     let mut window = None;
     let mut desktop = None;
     let mut config_root = None;
+    let mut no_escene = false;
+    let mut escene_seen = false;
     let mut positionals = Vec::new();
     let mut index = 2;
     while index < args.len() {
@@ -172,6 +174,12 @@ fn parse(args: &[OsString]) -> Result<Invocation, Fault> {
                 &mut index,
                 "--config-root",
             )?));
+        } else if text == "--no-escene" {
+            if std::mem::replace(&mut escene_seen, true) {
+                return Err(Fault::new(2, "EMP-USAGE", "duplicate --no-escene"));
+            }
+            no_escene = true;
+            index += 1;
         } else if text.starts_with('-') {
             return Err(Fault::new(2, "EMP-USAGE", format!("unknown option {text}")));
         } else {
@@ -243,6 +251,7 @@ fn parse(args: &[OsString]) -> Result<Invocation, Fault> {
         window: window.unwrap_or_else(|| "wayland".to_owned()),
         desktop,
         config_root,
+        escene_disabled: no_escene,
     })
 }
 
