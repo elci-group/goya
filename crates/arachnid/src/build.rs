@@ -73,7 +73,11 @@ fn min_chromium(o: &Ontology) -> u16 {
     let apps = if o.parsed.declarations.apps.is_empty() {
         0
     } else {
-        crate::apps::MIN_CHROMIUM
+        if o.parsed.declarations.apps.iter().any(|d| d.television) {
+            66
+        } else {
+            crate::apps::MIN_CHROMIUM
+        }
     };
     let gvi = if o.graphics.is_empty() {
         0
@@ -193,7 +197,10 @@ pub fn build(source: &str, opts: &BuildOptions) -> Result<BuildOutput, Vec<Diagn
         ),
     ];
     // Enforced: every build carries the Arachnid splash (splash.rs).
-    app_files.push((crate::splash::FILE.to_string(), crate::splash::LOGO.to_vec()));
+    app_files.push((
+        crate::splash::FILE.to_string(),
+        crate::splash::LOGO.to_vec(),
+    ));
     if let Some(js) = link_runtime {
         app_files.push((crate::lanlink::FILE.to_string(), js.into_bytes()));
     }
@@ -201,10 +208,16 @@ pub fn build(source: &str, opts: &BuildOptions) -> Result<BuildOutput, Vec<Diagn
         app_files.push((crate::apps::FILE.to_string(), js.into_bytes()));
     }
     if o.sky.is_some() {
-        app_files.push((crate::sky::FILE.to_string(), crate::sky::script().into_bytes()));
+        app_files.push((
+            crate::sky::FILE.to_string(),
+            crate::sky::script().into_bytes(),
+        ));
     }
     if !o.graphics.is_empty() {
-        app_files.push((crate::graphics::FILE.to_string(), crate::gvi_js::GVI_JS.as_bytes().to_vec()));
+        app_files.push((
+            crate::graphics::FILE.to_string(),
+            crate::gvi_js::GVI_JS.as_bytes().to_vec(),
+        ));
         // The inventories are also shipped as files, for inspection; the
         // runtime reads the copies embedded in app.js and checks their digest.
         for g in &o.graphics {

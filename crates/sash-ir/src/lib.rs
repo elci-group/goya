@@ -332,10 +332,7 @@ mod tests {
             input_index: 1,
             button_index: 2,
             button_id: 301,
-            expr: IntExpr::Add(
-                Box::new(IntExpr::State),
-                Box::new(IntExpr::Input),
-            ),
+            expr: IntExpr::Add(Box::new(IntExpr::State), Box::new(IntExpr::Input)),
             announce_context: None,
         });
         document.gesture_policy = Some(GesturePolicy {
@@ -365,10 +362,8 @@ mod tests {
         assert_eq!(json["transition"], serde_json::Value::Null);
         assert_eq!(json["window"]["width_dip"], 320);
 
-        let json: serde_json::Value = serde_json::from_str(
-            &serde_json::to_string(&interactive_document()).unwrap(),
-        )
-        .unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&interactive_document()).unwrap()).unwrap();
         assert_eq!(json["controls"][0]["role"], "edit");
         assert_eq!(json["gesture_policy"]["cut_mode"], "default");
         // Externally tagged, snake_case: unit variants are bare strings and

@@ -20,8 +20,8 @@ use ie_contract::codec;
 use ie_contract::errors::TypedError;
 use ie_contract::framing::{decode_frame, encode_frame};
 use ie_contract::messages::{CapabilityDescriptor, Request, Status};
-use ie_cpu::ledger::Ledger;
 use ie_contract::PROTOCOL_VERSION;
+use ie_cpu::ledger::Ledger;
 
 /// An issued lease. Stable identity is the opaque lease id; the epoch pins
 /// it to the provider generation, so a lease from a restarted provider is
@@ -67,7 +67,10 @@ impl Provider {
             protocol_version: PROTOCOL_VERSION,
             endpoint_id: self.endpoint_id.clone(),
             epoch: self.epoch,
-            supported_ops: ie_cpu::SUPPORTED_OPS.iter().map(|s| s.to_string()).collect(),
+            supported_ops: ie_cpu::SUPPORTED_OPS
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
             max_tensor_bytes: ie_contract::tensors::MAX_TENSOR_BYTES,
             queue_limit: self.ledger.queue_depth() as u32, // depth, not limit
             expiry_ms: self
@@ -89,7 +92,9 @@ impl Provider {
     /// expiry or revocation.
     pub fn acquire_lease(&mut self, ttl_ms: u64) -> Result<Lease, TypedError> {
         if ttl_ms == 0 {
-            return Err(TypedError::PolicyDenied { reason: "zero TTL".into() });
+            return Err(TypedError::PolicyDenied {
+                reason: "zero TTL".into(),
+            });
         }
         let lease = Lease {
             lease_id: self.next_lease,
@@ -119,9 +124,15 @@ impl Provider {
         if lease.epoch != self.epoch {
             return Err(TypedError::UntrustedPeer);
         }
-        match self.active_leases.iter().find(|l| l.lease_id == lease.lease_id) {
+        match self
+            .active_leases
+            .iter()
+            .find(|l| l.lease_id == lease.lease_id)
+        {
             Some(l) if self.now_ms < l.expiry_ms => Ok(()),
-            _ => Err(TypedError::PolicyDenied { reason: "no valid lease".into() }),
+            _ => Err(TypedError::PolicyDenied {
+                reason: "no valid lease".into(),
+            }),
         }
     }
 
@@ -137,7 +148,10 @@ impl Provider {
         self.ledger.run_one(self.now_ms)
     }
 
-    pub fn poll(&mut self, request_id: u64) -> Result<(Status, Vec<ie_contract::tensors::TensorData>), TypedError> {
+    pub fn poll(
+        &mut self,
+        request_id: u64,
+    ) -> Result<(Status, Vec<ie_contract::tensors::TensorData>), TypedError> {
         self.ledger.poll(request_id)
     }
 
@@ -149,11 +163,11 @@ impl Provider {
     /// lease encoded in the flow, execute, and return a framed canonical
     /// response. This is the shape a real transport adapter will call.
     pub fn handle_frame(&mut self, lease: &Lease, frame: &[u8]) -> Result<Vec<u8>, TypedError> {
-        let (payload, _) = decode_frame(frame).map_err(|_| {
-            TypedError::InvalidTensor { reason: "bad frame".into() }
+        let (payload, _) = decode_frame(frame).map_err(|_| TypedError::InvalidTensor {
+            reason: "bad frame".into(),
         })?;
-        let (req, _) = codec::decode_request(payload).map_err(|_| {
-            TypedError::InvalidTensor { reason: "bad request encoding".into() }
+        let (req, _) = codec::decode_request(payload).map_err(|_| TypedError::InvalidTensor {
+            reason: "bad request encoding".into(),
         })?;
         let status = self.submit(lease, req.clone())?;
         if status == Status::Pending {
@@ -173,9 +187,12 @@ impl Provider {
             timing_us: [0, 0, 0],
         };
         let mut buf = Vec::new();
-        codec::encode_response(&mut buf, &resp)
-            .map_err(|_| TypedError::Internal { reason: "encode".into() })?;
-        encode_frame(&buf).map_err(|_| TypedError::Internal { reason: "frame".into() })
+        codec::encode_response(&mut buf, &resp).map_err(|_| TypedError::Internal {
+            reason: "encode".into(),
+        })?;
+        encode_frame(&buf).map_err(|_| TypedError::Internal {
+            reason: "frame".into(),
+        })
     }
 }
 
@@ -234,7 +251,11 @@ mod tests {
     fn submit_without_lease_is_policy_denied() {
         let mut p = Provider::new("ie://local/cpu0", 4, 8);
         p.register_model(MODEL);
-        let fake = Lease { lease_id: 99, epoch: 1, expiry_ms: 1000 };
+        let fake = Lease {
+            lease_id: 99,
+            epoch: 1,
+            expiry_ms: 1000,
+        };
         assert!(matches!(
             p.submit(&fake, matmul_request(1)),
             Err(TypedError::PolicyDenied { .. })

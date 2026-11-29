@@ -1,0 +1,579 @@
+{
+  "source": "https://raw.githubusercontent.com/dp247/Freeview-EPG/master/epg.xml",
+  "attribution": "Freeview-EPG · dp247 · personal use",
+  "mapping_date": "2026-11-27",
+  "regions": [
+    [
+      "London",
+      51.51,
+      -0.13,
+      "BBCOneLondonHD.uk",
+      "BBCTwoHD.uk",
+      "ITV1London.uk",
+      "Channel4London.uk",
+      "England"
+    ],
+    [
+      "East",
+      52.63,
+      1.3,
+      "BBCOneEast.uk",
+      "BBCTwoHD.uk",
+      "ITV1Anglia.uk",
+      "Channel4South.uk",
+      "England"
+    ],
+    [
+      "East Midlands",
+      52.95,
+      -1.15,
+      "BBCOneEastMidlands.uk",
+      "BBCTwoHD.uk",
+      "ITV1CentralE.uk",
+      "Channel4Midlands.uk",
+      "England"
+    ],
+    [
+      "West Midlands",
+      52.49,
+      -1.9,
+      "BBCOneWestMidlands.uk",
+      "BBCTwoHD.uk",
+      "ITV1CentralW.uk",
+      "Channel4Midlands.uk",
+      "England"
+    ],
+    [
+      "North East and Cumbria",
+      54.98,
+      -1.61,
+      "BBCOneNorthEastCumbria.uk",
+      "BBCTwoHD.uk",
+      "ITV1TyneTees.uk",
+      "Channel4North.uk",
+      "England"
+    ],
+    [
+      "North West",
+      53.48,
+      -2.24,
+      "BBCOneNorthWest.uk",
+      "BBCTwoHD.uk",
+      "ITV1Granada.uk",
+      "Channel4North.uk",
+      "England"
+    ],
+    [
+      "Yorkshire",
+      53.8,
+      -1.55,
+      "BBCOneYorkshire.uk",
+      "BBCTwoHD.uk",
+      "ITV1YorkshireWest.uk",
+      "Channel4North.uk",
+      "England"
+    ],
+    [
+      "Yorkshire and Lincolnshire",
+      53.74,
+      -0.34,
+      "BBCOneYorksLincs.uk",
+      "BBCTwoHD.uk",
+      "ITV1YorkshireEast.uk",
+      "Channel4North.uk",
+      "England"
+    ],
+    [
+      "South",
+      50.91,
+      -1.4,
+      "BBCOneSouth.uk",
+      "BBCTwoHD.uk",
+      "ITV1MeridianS.uk",
+      "Channel4South.uk",
+      "England"
+    ],
+    [
+      "South East",
+      51.27,
+      0.52,
+      "BBCOneSouthEast.uk",
+      "BBCTwoHD.uk",
+      "ITV1MeridianE.uk",
+      "Channel4South.uk",
+      "England"
+    ],
+    [
+      "South West",
+      50.38,
+      -4.14,
+      "BBCOneSouthWest.uk",
+      "BBCTwoHD.uk",
+      "ITV1WestCountry.uk",
+      "Channel4South.uk",
+      "England"
+    ],
+    [
+      "West",
+      51.45,
+      -2.59,
+      "BBCOneWest.uk",
+      "BBCTwoHD.uk",
+      "ITV1West.uk",
+      "Channel4South.uk",
+      "England"
+    ],
+    [
+      "Wales",
+      52.1,
+      -3.7,
+      "BBCOneWalesHD.uk",
+      "BBCTwoWales.uk",
+      "ITV1Wales.uk",
+      "Channel4South.uk",
+      "Wales"
+    ],
+    [
+      "Scotland Central",
+      55.95,
+      -3.19,
+      "BBCOneScotHD.uk",
+      "BBCTwoHD.uk",
+      "STVCentral.uk",
+      "Channel4Scotland.uk",
+      "Scotland"
+    ],
+    [
+      "Scotland North",
+      57.15,
+      -2.09,
+      "BBCOneScotHD.uk",
+      "BBCTwoHD.uk",
+      "STVNorth.uk",
+      "Channel4Scotland.uk",
+      "Scotland"
+    ],
+    [
+      "Scottish Borders",
+      55.6,
+      -2.79,
+      "BBCOneScotHD.uk",
+      "BBCTwoHD.uk",
+      "ITV1Border.uk",
+      "Channel4Scotland.uk",
+      "Scotland"
+    ],
+    [
+      "Northern Ireland",
+      54.6,
+      -6.5,
+      "BBCOneNorthernIreland.uk",
+      "BBCTwoNorthernIreland.uk",
+      "UTV.uk",
+      "Channel4Ulster.uk",
+      "Northern Ireland"
+    ],
+    [
+      "Channel Islands",
+      49.21,
+      -2.13,
+      "BBCOneChannelIslands.uk",
+      "BBCTwoHD.uk",
+      null,
+      "Channel4South.uk",
+      "Channel Islands"
+    ]
+  ],
+  "channels": [
+    [
+      5,
+      "5",
+      "5.uk"
+    ],
+    [
+      6,
+      "ITV2",
+      "ITV2.uk"
+    ],
+    [
+      10,
+      "ITV3",
+      "ITV3.uk"
+    ],
+    [
+      11,
+      "Sky Mix",
+      "SkyMix.uk"
+    ],
+    [
+      12,
+      "TLC",
+      "TLC.uk"
+    ],
+    [
+      13,
+      "E4",
+      "E4.uk"
+    ],
+    [
+      14,
+      "Film4",
+      "Film4.uk"
+    ],
+    [
+      15,
+      "Channel 4+1",
+      "Channel4Plus1London.uk"
+    ],
+    [
+      16,
+      "QVC",
+      "QVC.uk"
+    ],
+    [
+      17,
+      "Quest",
+      "QuestHD.uk"
+    ],
+    [
+      18,
+      "More4",
+      "More4.uk"
+    ],
+    [
+      19,
+      "U&Dave",
+      "UAndDave.uk"
+    ],
+    [
+      20,
+      "U&Drama",
+      "UAndDrama.uk"
+    ],
+    [
+      21,
+      "5USA",
+      "5USA.uk"
+    ],
+    [
+      22,
+      "TJC",
+      "TJC.uk"
+    ],
+    [
+      23,
+      "BBC Three",
+      "BBCThreeHD.uk"
+    ],
+    [
+      25,
+      "U&W",
+      "UAndW.uk"
+    ],
+    [
+      26,
+      "ITV4",
+      "ITV4.uk"
+    ],
+    [
+      27,
+      "U&Yesterday",
+      "UAndYesterday.uk"
+    ],
+    [
+      28,
+      "ITV Quiz",
+      "ITVQuiz.uk"
+    ],
+    [
+      29,
+      "ITV2+1",
+      "ITV2Plus1.uk"
+    ],
+    [
+      30,
+      "E4+1",
+      "E4Plus1.uk"
+    ],
+    [
+      31,
+      "E4 Extra",
+      "E4Extra.uk"
+    ],
+    [
+      32,
+      "5STAR",
+      "5Star.uk"
+    ],
+    [
+      34,
+      "GREAT! tv",
+      "GreatTV.uk"
+    ],
+    [
+      36,
+      "Sky Arts",
+      "SkyArts.uk"
+    ],
+    [
+      37,
+      "QVC2",
+      "QVC2.uk"
+    ],
+    [
+      38,
+      "5+1",
+      "5Plus1.uk"
+    ],
+    [
+      39,
+      "DMAX",
+      "DMAX.uk"
+    ],
+    [
+      40,
+      "Quest Red",
+      "QuestRed.uk"
+    ],
+    [
+      41,
+      "LEGEND",
+      "Legend.uk"
+    ],
+    [
+      42,
+      "GREAT! action",
+      "GreatAction.uk"
+    ],
+    [
+      43,
+      "Food Network",
+      "FoodNetwork.uk"
+    ],
+    [
+      44,
+      "Really",
+      "Really.uk"
+    ],
+    [
+      45,
+      "Gemporia",
+      "GemsTV.uk"
+    ],
+    [
+      46,
+      "5ACTION",
+      "5Action.uk"
+    ],
+    [
+      47,
+      "Film4+1",
+      "Film4Plus1.uk"
+    ],
+    [
+      48,
+      "Challenge",
+      "Challenge.uk"
+    ],
+    [
+      49,
+      "4seven",
+      "4seven.uk"
+    ],
+    [
+      50,
+      "GREAT! Mystery",
+      "GreatMystery.uk"
+    ],
+    [
+      51,
+      "Ideal World",
+      "IdealWorld.uk"
+    ],
+    [
+      52,
+      "GREAT! Christmas",
+      "GreatChristmas.uk"
+    ],
+    [
+      56,
+      "That's TV",
+      "ThatsTV.uk"
+    ],
+    [
+      57,
+      "U&Eden",
+      "UAndEden.uk"
+    ],
+    [
+      58,
+      "ITV3+1",
+      "ITV3Plus1.uk"
+    ],
+    [
+      59,
+      "ITV4+1",
+      "ITV4Plus1.uk"
+    ],
+    [
+      60,
+      "U&Drama+1",
+      "UAndDramaPlus1.uk"
+    ],
+    [
+      61,
+      "GREAT! tv+1",
+      "GreatTVPlus1.uk"
+    ],
+    [
+      64,
+      "Blaze",
+      "Blaze.uk"
+    ],
+    [
+      65,
+      "That's TV 2",
+      "ThatsTV2.uk"
+    ],
+    [
+      66,
+      "TBN UK",
+      "TBN.uk"
+    ],
+    [
+      67,
+      "TRUE CRIME",
+      "TrueCrime.uk"
+    ],
+    [
+      68,
+      "TRUE CRIME XTRA",
+      "TrueCrimeXtra.uk"
+    ],
+    [
+      69,
+      "LEGEND XTRA",
+      "LegendXtra.uk"
+    ],
+    [
+      70,
+      "Quest+1",
+      "QuestPlus1.uk"
+    ],
+    [
+      72,
+      "Jewellery Maker",
+      "JewelleryMaker.uk"
+    ],
+    [
+      73,
+      "HobbyMaker",
+      "HobbyMaker.uk"
+    ],
+    [
+      74,
+      "U&DaveJaVu",
+      "UAndDavejavu.uk"
+    ],
+    [
+      81,
+      "Rewind TV",
+      "RewindTV.uk"
+    ],
+    [
+      82,
+      "Talking Pictures TV",
+      "TalkingPicturesTV.uk"
+    ],
+    [
+      83,
+      "Together TV",
+      "TogetherTV.uk"
+    ],
+    [
+      84,
+      "PBS America",
+      "PBSAmerica.uk"
+    ],
+    [
+      90,
+      "Together TV+1",
+      "TogetherTVPlus1.uk"
+    ],
+    [
+      95,
+      "High Street TV",
+      "HighStreetTV1.uk"
+    ],
+    [
+      96,
+      "Must Have Ideas",
+      "MustHaveIdeas.uk"
+    ],
+    [
+      97,
+      "Shop Unlimited",
+      "ShopUnlimited.uk"
+    ],
+    [
+      98,
+      "wedotv Movies UK",
+      "WeDoTVMovies.uk"
+    ],
+    [
+      99,
+      "TLC+1",
+      "TLCPlus1.uk"
+    ],
+    [
+      105,
+      "5 HD",
+      "5.uk"
+    ],
+    [
+      201,
+      "CBBC",
+      "CBBC.uk"
+    ],
+    [
+      202,
+      "CBeebies",
+      "CBeebies.uk"
+    ],
+    [
+      203,
+      "CBBC HD",
+      "CBBC.uk"
+    ],
+    [
+      204,
+      "CBeebies HD",
+      "CBeebies.uk"
+    ],
+    [
+      231,
+      "BBC News",
+      "BBCNews.uk"
+    ],
+    [
+      232,
+      "BBC Parliament",
+      "BBCParliament.uk"
+    ],
+    [
+      233,
+      "Sky News",
+      "SkyNews.uk"
+    ],
+    [
+      236,
+      "GB News",
+      "GBNews.uk"
+    ],
+    [
+      601,
+      "BBC Red Button",
+      "BBCRedButton1.uk"
+    ]
+  ]
+}

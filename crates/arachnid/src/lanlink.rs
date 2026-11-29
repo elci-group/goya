@@ -53,14 +53,22 @@ pub const PROTOCOL: &str = "goya.lanlink/0";
 pub const MIN_CHROMIUM: u16 = 87;
 pub const FILE: &str = "lanlink.js";
 
-const DECISIONS: &[&str] = &["APPROVE", "REJECT", "SELECT", "DEFER", "RATE_1", "RATE_2", "RATE_3", "RATE_4", "RATE_5"];
+const DECISIONS: &[&str] = &[
+    "APPROVE", "REJECT", "SELECT", "DEFER", "RATE_1", "RATE_2", "RATE_3", "RATE_4", "RATE_5",
+];
 
 fn endpoint_ok(e: &str) -> bool {
-    let Some(rest) = e.strip_prefix("http://") else { return false };
-    let Some((host, port)) = rest.split_once(':') else { return false };
+    let Some(rest) = e.strip_prefix("http://") else {
+        return false;
+    };
+    let Some((host, port)) = rest.split_once(':') else {
+        return false;
+    };
     let octets: Vec<&str> = host.split('.').collect();
     octets.len() == 4
-        && octets.iter().all(|o| !o.is_empty() && o.len() <= 3 && o.parse::<u8>().is_ok())
+        && octets
+            .iter()
+            .all(|o| !o.is_empty() && o.len() <= 3 && o.parse::<u8>().is_ok())
         && port.parse::<u16>().is_ok_and(|p| p > 0)
 }
 
@@ -69,36 +77,70 @@ pub fn check(parsed: &ParsedScene) -> Vec<Diagnostic> {
     let links = &parsed.declarations.links;
     let mut out = Vec::new();
     let refuse = |m: String| Diagnostic::new(Code::HostContract, m);
-    if links.is_empty() {
+    if links.is_empty() && !parsed.declarations.apps.iter().any(|a| a.television) {
         for d in parsed.declarations.state.iter().flat_map(|(d, _)| d) {
             if d.lifetime == goya_lang::StateLifetime::Host {
-                out.push(refuse(format!("host state '{}' has no writer; declare a @link that binds it", d.key)).at(Some(d.range)));
+                out.push(
+                    refuse(format!(
+                        "host state '{}' has no writer; declare a @link that binds it",
+                        d.key
+                    ))
+                    .at(Some(d.range)),
+                );
             }
         }
     }
     if links.len() > 1 {
-        out.push(refuse("only one @link per scene is lowered to webOS".into()));
+        out.push(refuse(
+            "only one @link per scene is lowered to webOS".into(),
+        ));
     }
     for l in links {
         if l.protocol != PROTOCOL {
-            out.push(refuse(format!("link {} speaks {}; Arachnid lowers only {PROTOCOL}", l.name, l.protocol)).at(Some(l.range)));
+            out.push(
+                refuse(format!(
+                    "link {} speaks {}; Arachnid lowers only {PROTOCOL}",
+                    l.name, l.protocol
+                ))
+                .at(Some(l.range)),
+            );
         }
         if !endpoint_ok(&l.endpoint) {
-            out.push(refuse(format!("link {} endpoint must be http://IPv4:port on the LAN, not {}", l.name, l.endpoint)).at(Some(l.range)));
+            out.push(
+                refuse(format!(
+                    "link {} endpoint must be http://IPv4:port on the LAN, not {}",
+                    l.name, l.endpoint
+                ))
+                .at(Some(l.range)),
+            );
         }
-        // Shared admission leaves slots to the protocol; this one needs one.
-        if l.slots.is_empty() {
-            out.push(refuse(format!("link {} declares no slot; {PROTOCOL} shows images in slots", l.name)).at(Some(l.range)));
+        // Shared admission leaves slots to the protocol. This one carries
+        // images in slots or host values in fields (the launcher's household
+        // link is field-only), so it needs at least one of them.
+        if l.slots.is_empty() && l.fields.is_empty() {
+            out.push(refuse(format!("link {} declares no slot or field; {PROTOCOL} shows images in slots and values in fields", l.name)).at(Some(l.range)));
         }
     }
-    for i in parsed.scene.interactions.iter().filter(|i| i.class == InteractionClass::D2) {
+    for i in parsed
+        .scene
+        .interactions
+        .iter()
+        .filter(|i| i.class == InteractionClass::D2)
+    {
         for r in &i.requests {
             let words: Vec<&str> = r.request_utf8.split(' ').collect();
             // Requests to an `@apps` declaration are checked by apps.rs.
-            if parsed.declarations.apps.iter().any(|a| words.first() == Some(&a.name.as_str())) {
+            if parsed
+                .declarations
+                .apps
+                .iter()
+                .any(|a| words.first() == Some(&a.name.as_str()))
+            {
                 continue;
             }
-            let link = links.iter().find(|l| words.first() == Some(&l.name.as_str()));
+            let link = links
+                .iter()
+                .find(|l| words.first() == Some(&l.name.as_str()));
             let Some(link) = link else {
                 out.push(refuse(format!(
                     "request \"{}\" in {} is addressed to no @link or @apps; nothing on webOS would serve it",
@@ -107,11 +149,18 @@ pub fn check(parsed: &ParsedScene) -> Vec<Diagnostic> {
                 continue;
             };
             if r.effect_kind.as_str() != "network" || r.result_type != EffectValueType::Text {
-                out.push(refuse(format!("requests to link {} are network effects with a text result ({})", link.name, i.name)));
+                out.push(refuse(format!(
+                    "requests to link {} are network effects with a text result ({})",
+                    link.name, i.name
+                )));
             }
             let slot_ok = |s: &str| link.slots.iter().any(|x| x.name == s);
             let act_ok = |a: &str| link.acts.iter().any(|x| x == a);
-            let arg_ok = |a: &str| !a.is_empty() && a.len() <= 16 && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+            let arg_ok = |a: &str| {
+                !a.is_empty()
+                    && a.len() <= 16
+                    && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            };
             let ok = match words.as_slice() {
                 [_, "act", a] => act_ok(a),
                 [_, "act", a, arg] => act_ok(a) && arg_ok(arg),
@@ -562,16 +611,26 @@ mod tests {
     #[test]
     fn acts_must_be_declared() {
         let with_act = FIXTURE
-            .replace("slot main { image: state.main; }", "act web_row; slot main { image: state.main; }")
+            .replace(
+                "slot main { image: state.main; }",
+                "act web_row; slot main { image: state.main; }",
+            )
             .replace("peer decide APPROVE main", "peer act web_row 3");
         assert!(diags(&with_act).is_empty(), "{:?}", diags(&with_act));
-        assert!(diags(&with_act.replace("peer act web_row 3", "peer act web_col 3"))[0].contains("not a goya.lanlink/0 request"));
-        assert!(diags(&with_act.replace("peer act web_row 3", "peer act web_row a-b"))[0].contains("not a goya.lanlink/0 request"));
+        assert!(
+            diags(&with_act.replace("peer act web_row 3", "peer act web_col 3"))[0]
+                .contains("not a goya.lanlink/0 request")
+        );
+        assert!(
+            diags(&with_act.replace("peer act web_row 3", "peer act web_row a-b"))[0]
+                .contains("not a goya.lanlink/0 request")
+        );
     }
 
     #[test]
     fn requests_and_links_are_checked_at_compile_time() {
-        let undeclared_slot = FIXTURE.replace("peer decide APPROVE main", "peer decide APPROVE left");
+        let undeclared_slot =
+            FIXTURE.replace("peer decide APPROVE main", "peer decide APPROVE left");
         assert!(diags(&undeclared_slot)[0].contains("not a goya.lanlink/0 request"));
         let no_slot = FIXTURE.replace("peer decide APPROVE main", "peer decide APPROVE");
         assert!(diags(&no_slot)[0].contains("not a goya.lanlink/0 request"));
@@ -579,7 +638,10 @@ mod tests {
         assert!(diags(&stranger)[0].contains("addressed to no @link"));
         let hostname = FIXTURE.replace("http://127.0.0.1:8771", "http://desktop.lan:8771");
         assert!(diags(&hostname)[0].contains("endpoint must be http://IPv4:port"));
-        let protocol = FIXTURE.replace(r#"protocol: "goya.lanlink/0""#, r#"protocol: "acme.sync/9""#);
+        let protocol = FIXTURE.replace(
+            r#"protocol: "goya.lanlink/0""#,
+            r#"protocol: "acme.sync/9""#,
+        );
         assert!(diags(&protocol)[0].contains("Arachnid lowers only goya.lanlink/0"));
         let slotless = FIXTURE.replace("slot main { image: state.main; }", "").replace("image-from: state.main; ", "").replace("main: text = \"\" host; ", "");
         assert!(diags(&slotless)[0].contains("declares no slot"), "{:?}", diags(&slotless));
@@ -588,7 +650,13 @@ mod tests {
     #[test]
     fn endpoints_are_literal_lan_addresses() {
         assert!(endpoint_ok("http://192.168.1.129:8770"));
-        for bad in ["https://192.168.1.129:8770", "http://desktop.lan:8770", "http://192.168.1.129", "http://192.168.1.300:80", "http://1.2.3.4:0"] {
+        for bad in [
+            "https://192.168.1.129:8770",
+            "http://desktop.lan:8770",
+            "http://192.168.1.129",
+            "http://192.168.1.300:80",
+            "http://1.2.3.4:0",
+        ] {
             assert!(!endpoint_ok(bad), "{bad}");
         }
     }

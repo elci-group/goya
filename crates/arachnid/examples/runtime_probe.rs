@@ -305,7 +305,10 @@ fn main() {
     let mut files = vec![
         ("appinfo.json".to_string(), app.to_json().into_bytes()),
         ("icon.png".to_string(), emit::ARACHNID_ICON.to_vec()),
-        ("index.html".to_string(), PAGE.replace("__REPORT__", &report_js).into_bytes()),
+        (
+            "index.html".to_string(),
+            PAGE.replace("__REPORT__", &report_js).into_bytes(),
+        ),
     ];
     files.sort();
     let pkg = ipk::package(&app, &files).expect("package");

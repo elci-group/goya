@@ -8,10 +8,10 @@
 //! Truncated — never satisfied by allocating.
 
 use ie_contract::codec::{self, CodecError};
+use ie_contract::errors::TypedError;
 use ie_contract::fixture::GoldenFixture;
 use ie_contract::framing::{decode_frame, encode_frame};
 use ie_contract::messages::{Request, Response, Status};
-use ie_contract::errors::TypedError;
 use ie_contract::tensors::TensorData;
 
 /// splitmix64 — local deterministic seed source (no external crates).
@@ -78,7 +78,6 @@ fn decode_request_checked(buf: &[u8]) -> Result<usize, CodecError> {
 fn decode_response_checked(buf: &[u8]) -> Result<usize, CodecError> {
     codec::decode_response(buf).map(|(_, c)| c)
 }
-
 
 /// The core invariant: on ANY input the decoder either succeeds with
 /// consumed <= buffer length, or returns a typed error. Note: the
@@ -202,7 +201,10 @@ fn inflated_tensor_payload_len_is_implausible_error() {
     let mut m = buf.clone();
     m[59..67].copy_from_slice(&u64::MAX.to_le_bytes());
     match decode_request_checked(&m) {
-        Err(CodecError::ImplausibleLength { declared, remaining }) => {
+        Err(CodecError::ImplausibleLength {
+            declared,
+            remaining,
+        }) => {
             assert_eq!(declared, u64::MAX);
             assert!(declared > remaining as u64);
         }

@@ -80,7 +80,10 @@ generated factory constructs a process-local relay that bounds, serializes
 and records tune requests; the host bridge or peer service receiving a
 dispatched request performs the privileged work. The relay does not tune
 anything itself, does not verify that a channel changed, and records denials
-as counted outcomes instead of retrying directly.
+as counted outcomes instead of retrying directly. Arachnid negotiates this
+recipe at compile time for scenes that declare `tv tune` requests with a
+`control-endpoint`, and emits the negotiated policy into the generated
+television runtime, which never calls the denied direct Luna tuner.
 
 `contract_validation` audits draft catalog metadata. The experimental
 `registry` negotiates explicit implemented contract IDs; validation of a
@@ -427,3 +430,12 @@ Measure Chrome IndexedDB put/get latency with `cargo test --release -p goya-capr
 Compare generated reads with a matching direct IndexedDB reference using `cargo test --release -p goya-caprichios --test storage_reference_benchmark -- --ignored --nocapture`.
 Measure the generated browser GET adapter against local HTTPS with `cargo test --release -p goya-caprichios --test network_benchmark -- --ignored --nocapture`. The isolated benchmark browser bypasses certificate checks for its self-signed loopback server. See [BENCHMARKS.md](BENCHMARKS.md) for sample results and limitations.
 Measure compiler-side normalization and source emission with `cargo run --release -p goya-caprichios --example construction_benchmark -- 100000`. This is a local microbenchmark, not a runtime network or storage throughput test; compare measurements only with toolchain and environment recorded.
+
+## webOS service access
+
+`webos_service_caprichio` (`goya.platform.webos.service_access.v1`) supplies
+a deterministic, operation-scoped capability policy and a bounded browser
+factory for viewer-approved SSAP pairing. It does not grant private Luna
+access. Arachnid can lower it from `control-endpoint` in a television
+`@apps` declaration. See [the contract and integration notes](../../docs/arachnid/webos-service-caprichio.md)
+for permissions, credential scope, lifecycle guarantees and device limits.

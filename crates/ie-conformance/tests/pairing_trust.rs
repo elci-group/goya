@@ -50,7 +50,10 @@ fn lease_replay_after_provider_revoke_is_untrusted() {
     let mut req2 = request(2, 1_000);
     req2.lease_id = fresh.lease_id;
     p.revoke_client("phone");
-    assert_eq!(p.submit("phone", &fresh, req2).unwrap_err().name(), "POLICY_DENIED");
+    assert_eq!(
+        p.submit("phone", &fresh, req2).unwrap_err().name(),
+        "POLICY_DENIED"
+    );
 }
 
 /// Lease replay after client-level revocation: the lease was released, so
@@ -68,7 +71,10 @@ fn lease_after_client_revoke_is_denied() {
     req.lease_id = lease.lease_id;
     let err = p.submit("phone", &lease, req).unwrap_err();
     assert!(
-        matches!(err, TypedError::PolicyDenied { .. } | TypedError::UntrustedPeer),
+        matches!(
+            err,
+            TypedError::PolicyDenied { .. } | TypedError::UntrustedPeer
+        ),
         "released lease must be denied, got {err}"
     );
 }
@@ -123,11 +129,17 @@ fn cross_client_lease_theft_is_untrusted() {
 
     let mut r1 = request(1, 1_000);
     r1.lease_id = phone.lease_id;
-    assert_eq!(p.submit("laptop", &phone, r1.clone()).unwrap_err().name(), "UNTRUSTED_PEER");
+    assert_eq!(
+        p.submit("laptop", &phone, r1.clone()).unwrap_err().name(),
+        "UNTRUSTED_PEER"
+    );
 
     let mut r2 = request(2, 1_000);
     r2.lease_id = laptop.lease_id;
-    assert_eq!(p.submit("phone", &laptop, r2).unwrap_err().name(), "UNTRUSTED_PEER");
+    assert_eq!(
+        p.submit("phone", &laptop, r2).unwrap_err().name(),
+        "UNTRUSTED_PEER"
+    );
 
     // Stolen lease must not have been consumed: the legitimate owner still
     // submits successfully with it.
@@ -149,7 +161,10 @@ fn pairing_code_enumeration_never_admits() {
         );
     }
     // The real code aimed at an unoffered client must not pair either.
-    assert_eq!(p.pair("stranger", 424_242).unwrap_err().name(), "UNTRUSTED_PEER");
+    assert_eq!(
+        p.pair("stranger", 424_242).unwrap_err().name(),
+        "UNTRUSTED_PEER"
+    );
     // Enumeration attempts must not have granted a lease path.
     assert!(p.acquire_lease("phone", 1_000).is_err());
     assert!(p.acquire_lease("stranger", 1_000).is_err());
@@ -198,7 +213,10 @@ fn deadline_quota_boundary() {
     assert_eq!(p.submit("phone", &lease, at_cap), Ok(Status::Pending));
     let mut over = request(2, 1_001);
     over.lease_id = lease.lease_id;
-    assert_eq!(p.submit("phone", &lease, over).unwrap_err().name(), "POLICY_DENIED");
+    assert_eq!(
+        p.submit("phone", &lease, over).unwrap_err().name(),
+        "POLICY_DENIED"
+    );
 }
 
 /// A revoked client cannot re-pair itself silently through submission

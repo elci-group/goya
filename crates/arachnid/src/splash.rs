@@ -81,7 +81,11 @@ mod tests {
     fn logo_box_is_parent_relative_and_centred() {
         let (x, y, w, h) = logo_box();
         assert_eq!(h, 648_000, "0.6 of 1080 pt");
-        assert_eq!(w, (648_000.0_f64 * 723.0 / 729.0).round() as i64, "the logo keeps its aspect");
+        assert_eq!(
+            w,
+            (648_000.0_f64 * 723.0 / 729.0).round() as i64,
+            "the logo keeps its aspect"
+        );
         // Centred to the millipoint (an odd width rounds down by one).
         assert!((x * 2 + w - 1_920_000).abs() <= 1);
         assert_eq!(y * 2 + h, 1_080_000);

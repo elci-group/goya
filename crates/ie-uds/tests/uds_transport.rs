@@ -95,7 +95,9 @@ fn golden_matmul_over_uds_matches_loopback_parity() {
     );
 
     // A second call on the same connection (framing loop must resync).
-    let resp2 = client.call(&matmul_request(2, server_lease.lease_id)).unwrap();
+    let resp2 = client
+        .call(&matmul_request(2, server_lease.lease_id))
+        .unwrap();
     assert_eq!(resp2.status, Status::Completed);
     assert_eq!(resp2.request_id, 2);
 
@@ -144,7 +146,10 @@ fn oversized_declared_length_is_rejected_and_connection_closed() {
     let mut buf = [0u8; 16];
     use std::io::Read;
     let n = raw.read(&mut buf).unwrap_or(0);
-    assert_eq!(n, 0, "server must close the connection on an oversized frame");
+    assert_eq!(
+        n, 0,
+        "server must close the connection on an oversized frame"
+    );
 
     // And the server loop must have stopped on the typed framing error.
     for _ in 0..50 {

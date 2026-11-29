@@ -251,7 +251,10 @@ mod tests {
             .iter()
             .map(|c| (colour_code(*c), c.as_str()))
             .collect();
-        assert_eq!(codes, vec![(403, "red"), (404, "green"), (405, "yellow"), (406, "blue")]);
+        assert_eq!(
+            codes,
+            vec![(403, "red"), (404, "green"), (405, "yellow"), (406, "blue")]
+        );
         assert!(KEYS
             .iter()
             .filter(|k| k.handling == Handling::Colour)

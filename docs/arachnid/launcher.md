@@ -2,6 +2,96 @@
 
 # Goya webOS Launcher: reconciliation and plan
 
+## Freeview listings, regions and HDMI previews (27 November 2026)
+
+The launcher source is `~/goya-tv/launcher.gscene`. TV Guide uses
+[dp247/Freeview-EPG](https://github.com/dp247/Freeview-EPG), an open-source
+XMLTV listings project for personal use. The client fetches its public
+HTTPS feed directly; guide loading makes no private tuner/EPG calls.
+The owner confirmed that `iepg/getChannelList` is denied to this app on the
+NEON. This HTTP guide replaces that dependency.
+
+Listings map stable XMLTV IDs to standard Freeview logical channel numbers.
+The mapping was checked against [Freeview's current channel table](https://freeview.co.uk/corporate/platform-management/channel-listings-industry-professionals)
+on 27 November 2026. `crates/arachnid/src/freeview.json` contains the source,
+regional IDs and national channel mappings. Channels without a reliable
+mapping are omitted; this is not an assertion that the TV receives every
+listed service. Aerial reception, manual renumbering and local multiplexes
+can differ. The code does not pretend to discover this TV's scanned lineup.
+The Channel Islands ITV variant has no matching feed ID and shows no guide
+data rather than an unrelated London schedule.
+
+**Settings → TV Guide region** offers Automatic and eighteen regional
+choices. Automatic makes one HTTPS request to `ipwho.is` for approximate
+public-IP location. It does not request precise browser location; only the
+derived region index is cached, for one day. A manual choice is the durable
+Goya `guide_region` preference, bound with `region: state.guide_region` in
+`@apps tv`. It overrides both cached and late-arriving location results.
+Without a usable UK location, the guide clearly labels London as the
+fallback and asks the viewer to choose a region. Automatic estimates are
+not transmitter predictions; the selector is authoritative. Regional rules
+cover BBC/ITV variants, S4C and Channel 4 placement in Wales, BBC Scotland
+and BBC Four placement in Scotland, and Northern Ireland's services.
+
+The full upstream feed is approximately 22 MB. It is read incrementally,
+with an upper download bound, timeout, bounded programme blocks and DTD
+rejection. Only mapped channel summaries for the next 48 hours are retained.
+The small summary cache refreshes every six hours while a TV panel is open;
+now/next is reevaluated every minute. Paging and region changes reuse it.
+A failed refresh retains usable cached schedules and labels the failure;
+without cached data, channels retain their numbers and show No guide data.
+Times are formatted in Europe/London, including British Summer Time.
+Internet access and provider availability are needed for fresh listings.
+No upstream generator code or full XMLTV feed is bundled in the IPK.
+
+The launcher now opts into the [webOS Service Access Caprichio](webos-service-caprichio.md).
+**Settings → TV control → Connect** starts ordinary TV pairing. After the
+TV approves registration, channel selection and HDMI discovery use SSAP,
+without retrying the denied private `apiadapter`, `iepg` or EIM services.
+Authorized channel-list discovery maps logical numbers to native channel
+IDs; these can enable tuner previews if the device supports them. Pairing
+does not replay an earlier channel selection: select the card again.
+
+The owner confirmed that direct `apiadapter` tuning is also denied. Since
+the [direct tuning caprichio](../../crates/goya-caprichios/README.md)
+(`goya.media.tuning.peer_relay.v1`) was integrated, the compiler refuses
+`tv tune` requests in scenes without a declared `control-endpoint`, and the
+generated runtime tunes only through the paired SSAP relay under its
+negotiated policy (channel numbers bounded at 9999, one tune in flight,
+denials counted and reported). The denied direct
+`luna://com.webos.service.apiadapter/tv/openChannel` call is no longer
+emitted. Until normal pairing succeeds, a channel card selection asks the
+viewer to connect TV control; the guide retains its Freeview numbers and
+manual remote fallback. Keys are scoped to this app, endpoint and operation
+set. Disconnect rejects pending actions; Forget also removes the locally
+saved key. The viewer controls reconnection. HDMI cards and silent previews
+keep their existing single-decoder and unplug/visibility cleanup behaviour;
+the HDMI input switch keeps its direct fallback, which is unaffected by the
+tuning contract.
+
+Actual NEON registration, tuning and decoder access remain unverified. An
+unauthenticated network hello was reset; this recipe does not treat an
+open port, a generated factory or fixture approval as TV authorization.
+
+The compiler checks television fields and preview cell IDs. A region
+binding must reference a durable integer, and its label must be host text.
+The HTTP television runtime requires Chromium 66 for AbortController;
+apps without television retain their Chromium 53 requirement. The launcher
+remains entirely `.gscene`, with platform and feed code generated from
+Arachnid's Rust-owned templates.
+
+Colour dealing keeps the previous bounded correction: one published
+allocation for chip drawing and key dispatch, reserved claimed colours,
+and held-key latching across context changes. It is not the complete
+Chromatics ranking/inertia engine.
+
+`scripts/check-arachnid.sh` runs the XMLTV, geolocation, cache, region,
+HDMI and browser fixtures, plus the compiler/language suites, reproducible
+packaging and remote/persistence tests. The Node XMLTV test also accepts a
+saved real feed as its third argument. A separate real HTTPS browser probe
+checks cross-origin streaming. Offline fixture playback is not evidence
+of physical tuner/HDMI decoding on the NEON.
+
 Status: **Slice 1 implemented offline**, 26 November 2026, branch
 `arachnid/v0.3` (from `arachnid/v0.2` at `290c91c`), uncommitted. Slice 0
 (the device probe) is built but has not run: the TV did not answer on the
@@ -133,7 +223,7 @@ device run that depends on the owner's report.
 * `goya-lang` + Arachnid: a launch request, for example the D2 request
   `system launch <app-id>`, checked at compile time against a declared app
   list (a new `GY-AR-6xx` code). The Luna call is generated runtime.
-* `apps/launcher.gscene`: a profile picker (durable `profile`), a home grid
+* `launcher.gscene`: a profile picker (durable `profile`), a home grid
   of declared apps per profile, and four colour channels. Red is Apps; the
   other three open placeholder panels that say they are not connected.
 
@@ -208,7 +298,9 @@ both with `GY-E1012`):
     `getSystemInfo` and two telemetry candidates.
   * It launches Pairs only when OK is pressed.
 
-**`apps/launcher.gscene`** ("Goya Launcher") is the whole app.
+**`launcher.gscene`** ("Goya Launcher") is the whole app. It lives
+outside this repository, in `~/goya-tv` (`$GOYA_TV` overrides the path
+for `scripts/check-arachnid.sh`).
 * **Profiles.** Owner, Family and Guest. `profile` is durable in
   `webos.local-storage.v1`, and the picker shows at every launch.
 * **Favourites.** Each profile has its own favourites (3–4 apps), and the

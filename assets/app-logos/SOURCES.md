@@ -1,6 +1,6 @@
 # Launcher app logos
 
-These are the sources for the app tiles in `apps/launcher.gscene`. Each SVG is
+These are the sources for the app tiles in `~/goya-tv/launcher.gscene`. Each SVG is
 converted with `arachnid import-svg` using the settings in `logos.tsv`:
 canvas 320,180 (16:9), corner radius 0.12. `scripts/check-arachnid.sh`
 re-runs the conversion and checks the scene still holds exactly that output.

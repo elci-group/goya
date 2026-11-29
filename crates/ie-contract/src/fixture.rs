@@ -40,7 +40,10 @@ fn as_f32(t: &TensorData) -> Result<Vec<f32>, String> {
     if t.desc.dtype != DType::F32 {
         return Err("golden oracle is FP32-only".into());
     }
-    Ok(t.data.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+    Ok(t.data
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect())
 }
 
 impl GoldenFixture {
@@ -59,7 +62,10 @@ impl GoldenFixture {
             GoldenOp::MatMul => {
                 let a = as_f32(&self.inputs[0])?;
                 let b = as_f32(&self.inputs[1])?;
-                let (m, k) = (self.inputs[0].desc.dims[0] as usize, self.inputs[0].desc.dims[1] as usize);
+                let (m, k) = (
+                    self.inputs[0].desc.dims[0] as usize,
+                    self.inputs[0].desc.dims[1] as usize,
+                );
                 let k2 = self.inputs[1].desc.dims[0] as usize;
                 let n = self.inputs[1].desc.dims[1] as usize;
                 if k != k2 {
@@ -84,7 +90,11 @@ impl GoldenFixture {
     /// (IE-X01 proposed reference tolerances, frozen at v0.1).
     pub fn check(&self, actual: &[f32]) -> Result<(), String> {
         if actual.len() != self.expected.len() {
-            return Err(format!("output length {} != expected {}", actual.len(), self.expected.len()));
+            return Err(format!(
+                "output length {} != expected {}",
+                actual.len(),
+                self.expected.len()
+            ));
         }
         let (abs_tol, rel_tol) = TOLERANCE;
         for (i, (&a, &e)) in actual.iter().zip(&self.expected).enumerate() {

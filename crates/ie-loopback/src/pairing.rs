@@ -33,7 +33,10 @@ pub struct Quota {
 
 impl Quota {
     pub fn new(max_concurrent: usize, max_deadline_ms: u64) -> Quota {
-        Quota { max_concurrent, max_deadline_ms }
+        Quota {
+            max_concurrent,
+            max_deadline_ms,
+        }
     }
 }
 
@@ -91,7 +94,8 @@ impl SharedProvider {
     pub fn pair(&mut self, client_id: &str, code: PairingCode) -> Result<(), TypedError> {
         match self.codes.get(client_id) {
             Some(&c) if c == code => {
-                self.states.insert(client_id.to_string(), ClientState::Paired);
+                self.states
+                    .insert(client_id.to_string(), ClientState::Paired);
                 Ok(())
             }
             Some(_) => Err(TypedError::UntrustedPeer),
@@ -103,7 +107,8 @@ impl SharedProvider {
     /// client's outstanding lease is released and its queued work is
     /// cancelled so it never starts after consent ends.
     pub fn revoke_client(&mut self, client_id: &str) {
-        self.states.insert(client_id.to_string(), ClientState::Revoked);
+        self.states
+            .insert(client_id.to_string(), ClientState::Revoked);
         let owned: Vec<u64> = self
             .lease_owner
             .iter()
@@ -128,9 +133,9 @@ impl SharedProvider {
     fn client_ok(&self, client_id: &str) -> Result<(), TypedError> {
         match self.states.get(client_id) {
             Some(ClientState::Paired) => Ok(()),
-            Some(ClientState::Revoked) => {
-                Err(TypedError::PolicyDenied { reason: "client revoked".into() })
-            }
+            Some(ClientState::Revoked) => Err(TypedError::PolicyDenied {
+                reason: "client revoked".into(),
+            }),
             None => Err(TypedError::UntrustedPeer),
         }
     }
@@ -139,18 +144,27 @@ impl SharedProvider {
     pub fn acquire_lease(&mut self, client_id: &str, ttl_ms: u64) -> Result<Lease, TypedError> {
         self.client_ok(client_id)?;
         let lease = self.inner.acquire_lease(ttl_ms)?;
-        self.lease_owner.insert(lease.lease_id, client_id.to_string());
+        self.lease_owner
+            .insert(lease.lease_id, client_id.to_string());
         Ok(lease)
     }
 
     /// Submit on behalf of a client: lease ownership, pairing state and
     /// quota are all checked before admission.
-    pub fn submit(&mut self, client_id: &str, lease: &Lease, req: Request) -> Result<Status, TypedError> {
+    pub fn submit(
+        &mut self,
+        client_id: &str,
+        lease: &Lease,
+        req: Request,
+    ) -> Result<Status, TypedError> {
         self.client_ok(client_id)?;
         if self.lease_owner.get(&lease.lease_id).map(|s| s.as_str()) != Some(client_id) {
             return Err(TypedError::UntrustedPeer);
         }
-        let quota = *self.quotas.get(client_id).ok_or(TypedError::UntrustedPeer)?;
+        let quota = *self
+            .quotas
+            .get(client_id)
+            .ok_or(TypedError::UntrustedPeer)?;
         if req.deadline_ms > quota.max_deadline_ms {
             return Err(TypedError::PolicyDenied {
                 reason: format!(
@@ -245,7 +259,10 @@ mod tests {
         let mut p = SharedProvider::new("ie://peer/esp0/0", 8, 16);
         p.offer_pairing("phone", 424_242, Quota::new(1, 1_000));
         assert_eq!(p.pair("phone", 1).unwrap_err().name(), "UNTRUSTED_PEER");
-        assert_eq!(p.pair("stranger", 424_242).unwrap_err().name(), "UNTRUSTED_PEER");
+        assert_eq!(
+            p.pair("stranger", 424_242).unwrap_err().name(),
+            "UNTRUSTED_PEER"
+        );
     }
 
     #[test]
@@ -282,7 +299,10 @@ mod tests {
         let (mut p, laptop, _) = setup();
         let mut r = req(1, 99_999);
         r.lease_id = laptop.lease_id;
-        assert_eq!(p.submit("laptop", &laptop, r).unwrap_err().name(), "POLICY_DENIED");
+        assert_eq!(
+            p.submit("laptop", &laptop, r).unwrap_err().name(),
+            "POLICY_DENIED"
+        );
     }
 
     /// Lease theft: a client using another client's lease is untrusted.
@@ -291,7 +311,10 @@ mod tests {
         let (mut p, laptop, phone) = setup();
         let mut r = req(1, 1_000);
         r.lease_id = phone.lease_id; // laptop presenting phone's lease
-        assert_eq!(p.submit("laptop", &phone, r).unwrap_err().name(), "UNTRUSTED_PEER");
+        assert_eq!(
+            p.submit("laptop", &phone, r).unwrap_err().name(),
+            "UNTRUSTED_PEER"
+        );
     }
 
     /// Revocation: consent ends, new work denied, other clients unaffected.
@@ -305,7 +328,10 @@ mod tests {
         p.revoke_client("phone");
         let mut r2 = req(2, 1_000);
         r2.lease_id = phone.lease_id;
-        assert_eq!(p.submit("phone", &phone, r2).unwrap_err().name(), "POLICY_DENIED");
+        assert_eq!(
+            p.submit("phone", &phone, r2).unwrap_err().name(),
+            "POLICY_DENIED"
+        );
         // Laptop still fully serviced — no silent failover, no collateral.
         let mut r3 = req(3, 1_000);
         r3.lease_id = laptop.lease_id;

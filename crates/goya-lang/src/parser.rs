@@ -342,6 +342,12 @@ pub struct AppsDecl {
     pub authored_id: Option<String>,
     /// (scene name, platform application id) in source order.
     pub apps: Vec<(String, String)>,
+    /// Optional capability-aware UK terrestrial guide and HDMI service.
+    pub television: bool,
+    pub control_endpoint: Option<String>,
+    pub region: Option<String>,
+    pub previews: Vec<(String, String)>,
+    pub fields: Vec<(String, String)>,
     pub range: SourceRange,
 }
 
@@ -743,6 +749,7 @@ const LIVE_PROPERTIES: &[&str] = &[
     "remote_colour",
     "colour_group",
     "sky",
+    "contrast_sky",
     "present_when",
     "fill_to",
     "fill_period_s",
@@ -1067,7 +1074,10 @@ fn validate_live(
             }
             if cell.remote_colour.is_some() {
                 return Err(bad(
-                    format!("{} cannot both claim a colour key and join a colour group", cell.name),
+                    format!(
+                        "{} cannot both claim a colour key and join a colour group",
+                        cell.name
+                    ),
                     property_range(path, "colour_group"),
                 ));
             }
@@ -1078,7 +1088,10 @@ fn validate_live(
                     InteractionValue::Bool(_) => InteractionType::Bool,
                 };
                 let typed = find(&c.key).is_some_and(|d| d.value_type == literal_type);
-                if !typed || (c.op == crate::scene::ConditionOp::AtLeast && literal_type != InteractionType::Int) {
+                if !typed
+                    || (c.op == crate::scene::ConditionOp::AtLeast
+                        && literal_type != InteractionType::Int)
+                {
                     return Err(bad(
                         format!("colour-group of {} compares '{}' with a literal of another type or an undeclared key", cell.name, c.key),
                         property_range(path, "colour_group"),
@@ -1087,9 +1100,14 @@ fn validate_live(
                 bound_keys.insert(c.key.clone());
             }
         }
-        if cell.sky.is_some() && (cell.kind != CellKind::Cell || cell.image_from.is_some() || cell.draw.is_some()) {
+        if cell.sky.is_some()
+            && (cell.kind != CellKind::Cell || cell.image_from.is_some() || cell.draw.is_some())
+        {
             return Err(bad(
-                format!("sky belongs on a plain @cell without image-from or @draw, not on {}", cell.name),
+                format!(
+                    "sky belongs on a plain @cell without image-from or @draw, not on {}",
+                    cell.name
+                ),
                 property_range(path, "sky"),
             ));
         }
@@ -1233,8 +1251,8 @@ fn validate_live(
             ));
         }
         // Whether a link needs image slots is the protocol's rule, checked
-        // by the target that lowers it (goya.lanlink/0 needs one;
-        // bloom.link/0 has none).
+        // by the target that lowers it (goya.lanlink/0 needs a slot or a
+        // field; bloom.link/0 has no slots).
         let mut bound: Vec<(&str, &str, InteractionType)> = Vec::new();
         for (role, key) in &link.roles {
             let ty = LINK_ROLES
@@ -1282,6 +1300,45 @@ fn validate_live(
             }
             *writers.entry(key).or_default() += 1;
             bound_keys.insert(key.to_owned());
+        }
+    }
+    for apps in &parsed.declarations.apps {
+        if !apps.television
+            && (!apps.fields.is_empty()
+                || !apps.previews.is_empty()
+                || apps.region.is_some()
+                || apps.control_endpoint.is_some())
+        {
+            return Err(bad(
+                "@apps fields require television: \"uk\"".into(),
+                apps.range,
+            ));
+        }
+        if let Some(key) = &apps.region {
+            if !decls.iter().any(|d| {
+                d.key == *key
+                    && d.lifetime == StateLifetime::Durable
+                    && d.value_type == InteractionType::Int
+            }) {
+                return Err(bad(
+                    "television region requires a durable int preference".into(),
+                    apps.range,
+                ));
+            }
+            bound_keys.insert(key.clone());
+        }
+        for (name, key) in &apps.fields {
+            if !decls
+                .iter()
+                .any(|d| d.key == *key && d.lifetime == StateLifetime::Host)
+            {
+                return Err(bad(
+                    format!("@apps field {name} requires host state {key}"),
+                    apps.range,
+                ));
+            }
+            *writers.entry(key.as_str()).or_default() += 1;
+            bound_keys.insert(key.clone());
         }
     }
     for d in decls.iter().filter(|d| d.lifetime == StateLifetime::Host) {
@@ -2016,6 +2073,8 @@ fn is_known_property(name: &str) -> bool {
             | "colour-group"
             | "colour_group"
             | "sky"
+            | "contrast-sky"
+            | "contrast_sky"
             | "image-from"
             | "image_from"
             | "present-when"
@@ -2256,6 +2315,7 @@ impl P {
             remote_colour: None,
             colour_group: None,
             sky: None,
+            contrast_sky: false,
             present_when: None,
             fill_to: None,
             fill_period_s: None,
@@ -4272,6 +4332,12 @@ impl P {
                 }
                 cell.sky = Some(crate::scene::Sky::Local);
             }
+            "contrast-sky" | "contrast_sky" => {
+                if cell.contrast_sky || self.expect_ident()? != "on" {
+                    return Err(self.err_prev());
+                }
+                cell.contrast_sky = true;
+            }
             "image-from" | "image_from" => cell.image_from = Some(self.parse_state_ref()?),
             "present-when" | "present_when" => {
                 cell.present_when = Some(self.parse_condition()?);
@@ -4484,6 +4550,11 @@ impl P {
             name,
             authored_id: None,
             apps: Vec::new(),
+            television: false,
+            control_endpoint: None,
+            region: None,
+            previews: Vec::new(),
+            fields: Vec::new(),
             range: SourceRange { start: 0, end: 0 },
         };
         while !matches!(self.peek().map(|t| t.kind), Some(TokenKind::RBrace)) {
@@ -4496,6 +4567,34 @@ impl P {
                     return Err(self.err_prev());
                 }
                 decl.apps.push((app, id));
+            } else if key == "television" && !decl.television {
+                self.expect(TokenKind::Colon)?;
+                if self.expect(TokenKind::Str)?.text != "uk" {
+                    return Err(self.err_prev());
+                }
+                decl.television = true;
+            } else if key == "control-endpoint" && decl.control_endpoint.is_none() {
+                self.expect(TokenKind::Colon)?;
+                decl.control_endpoint = Some(self.expect(TokenKind::Str)?.text);
+            } else if key == "region" && decl.region.is_none() {
+                self.expect(TokenKind::Colon)?;
+                decl.region = Some(self.parse_state_ref()?);
+            } else if key == "preview" {
+                let role = self.expect_ident()?;
+                self.expect(TokenKind::Colon)?;
+                let id = self.expect(TokenKind::Str)?.text;
+                if decl.previews.iter().any(|(r, _)| *r == role) {
+                    return Err(self.err_prev());
+                }
+                decl.previews.push((role, id));
+            } else if key == "field" {
+                let name = self.expect_ident()?;
+                self.expect(TokenKind::Colon)?;
+                let value = self.parse_state_ref()?;
+                if decl.fields.iter().any(|(n, _)| *n == name) {
+                    return Err(self.err_prev());
+                }
+                decl.fields.push((name, value));
             } else if key == "id" && decl.authored_id.is_none() {
                 self.expect(TokenKind::Colon)?;
                 decl.authored_id = Some(self.expect(TokenKind::Str)?.text);
@@ -5543,30 +5642,95 @@ mod live_tests {
                 r#"@button open { id: "open";"#,
                 r#"@button open { id: "open"; colour-group: red when state.screen is 0;"#,
             )
-            .replace(r#"@button back { id: "back";"#, r#"@button back { id: "back"; colour-group: blue;"#)
-            .replace(r#"@cell root { id: "root";"#, r#"@cell root { id: "root"; sky: local;"#);
+            .replace(
+                r#"@button back { id: "back";"#,
+                r#"@button back { id: "back"; colour-group: blue;"#,
+            )
+            .replace(
+                r#"@cell root { id: "root";"#,
+                r#"@cell root { id: "root"; sky: local;"#,
+            );
         let parsed = parse_strict_gssh3_live(&src).unwrap_or_else(|e| panic!("{e}"));
-        let open = parsed.scene.find_node("open").unwrap().colour_group.clone().unwrap();
+        let open = parsed
+            .scene
+            .find_node("open")
+            .unwrap()
+            .colour_group
+            .clone()
+            .unwrap();
         assert_eq!(open.colour, Some(crate::scene::RemoteColour::Red));
         assert_eq!(open.when.unwrap().key, "screen");
-        assert_eq!(parsed.scene.find_node("back").unwrap().colour_group.as_ref().unwrap().when, None);
+        assert_eq!(
+            parsed
+                .scene
+                .find_node("back")
+                .unwrap()
+                .colour_group
+                .as_ref()
+                .unwrap()
+                .when,
+            None
+        );
         assert_eq!(parsed.scene.root.sky, Some(crate::scene::Sky::Local));
         // Groups are on buttons, typed, once, and exclusive with remote-colour.
-        let on_cell = src.replace(r#"@cell status { id: "status";"#, r#"@cell status { id: "status"; colour-group: green;"#);
-        assert_eq!(parse_strict_gssh3_live(&on_cell).unwrap_err().code, "GY-E1013");
-        let mistyped = src.replace("colour-group: red when state.screen is 0;", r#"colour-group: red when state.screen is "home";"#);
-        assert_eq!(parse_strict_gssh3_live(&mistyped).unwrap_err().code, "GY-E1013");
+        let on_cell = src.replace(
+            r#"@cell status { id: "status";"#,
+            r#"@cell status { id: "status"; colour-group: green;"#,
+        );
+        assert_eq!(
+            parse_strict_gssh3_live(&on_cell).unwrap_err().code,
+            "GY-E1013"
+        );
+        let mistyped = src.replace(
+            "colour-group: red when state.screen is 0;",
+            r#"colour-group: red when state.screen is "home";"#,
+        );
+        assert_eq!(
+            parse_strict_gssh3_live(&mistyped).unwrap_err().code,
+            "GY-E1013"
+        );
         let undeclared = src.replace("when state.screen is 0", "when state.nothing is 0");
-        assert_eq!(parse_strict_gssh3_live(&undeclared).unwrap_err().code, "GY-E1013");
-        assert!(parse_strict_gssh3_live(&src.replace("colour-group: blue;", "colour-group: blue; colour-group: red;")).is_err());
-        assert!(parse_strict_gssh3_live(&src.replace("colour-group: blue;", "colour-group: purple;")).is_err());
-        let both = src.replace("colour-group: blue;", "colour-group: blue; remote-colour: blue;");
+        assert_eq!(
+            parse_strict_gssh3_live(&undeclared).unwrap_err().code,
+            "GY-E1013"
+        );
+        assert!(parse_strict_gssh3_live(&src.replace(
+            "colour-group: blue;",
+            "colour-group: blue; colour-group: red;"
+        ))
+        .is_err());
+        assert!(parse_strict_gssh3_live(
+            &src.replace("colour-group: blue;", "colour-group: purple;")
+        )
+        .is_err());
+        let both = src.replace(
+            "colour-group: blue;",
+            "colour-group: blue; remote-colour: blue;",
+        );
         assert_eq!(parse_strict_gssh3_live(&both).unwrap_err().code, "GY-E1013");
         // Sky: only `local`, once, on a plain cell.
         assert!(parse_strict_gssh3_live(&src.replace("sky: local;", "sky: noon;")).is_err());
-        assert!(parse_strict_gssh3_live(&src.replace("sky: local;", "sky: local; sky: local;")).is_err());
+        assert!(
+            parse_strict_gssh3_live(&src.replace("sky: local;", "sky: local; sky: local;"))
+                .is_err()
+        );
+        // contrast-sky: only `on`, once; it is a live property and inherits.
+        let contrast = src.replace(
+            r#"@cell root { id: "root";"#,
+            r#"@cell root { id: "root"; contrast-sky: on;"#,
+        );
+        let parsed_c = parse_strict_gssh3_live(&contrast).unwrap_or_else(|e| panic!("{e}"));
+        assert!(parsed_c.scene.root.contrast_sky);
+        assert!(parse_strict_gssh3_live(&contrast.replace("contrast-sky: on;", "contrast-sky: off;")).is_err());
+        assert!(parse_strict_gssh3_live(
+            &contrast.replace("contrast-sky: on;", "contrast-sky: on; contrast-sky: on;")
+        )
+        .is_err());
         let on_button = src.replace("colour-group: blue;", "colour-group: blue; sky: local;");
-        assert_eq!(parse_strict_gssh3_live(&on_button).unwrap_err().code, "GY-E1013");
+        assert_eq!(
+            parse_strict_gssh3_live(&on_button).unwrap_err().code,
+            "GY-E1013"
+        );
         // Approved profiles refuse both rather than drop them, and consumers
         // that do not lower them see them as extended live constructs.
         assert_eq!(parse_strict_gssh3(&src).unwrap_err().code, "GY-E1012");
@@ -5584,14 +5748,37 @@ mod live_tests {
                 r#"text: "Back"; @cell chip { id: "back.chip"; position_p: (0, 0, 0); extent_p: (0.2, 0.2, 0); @draw chip { hue: dealt; hue: "none"; } } }"#,
             );
         let parsed = parse_strict_gssh3_live(&dealt).unwrap_or_else(|e| panic!("{e}"));
-        assert!(parsed.scene.find_node("back").unwrap().colour_group.as_ref().unwrap().dealt());
-        let rule = &parsed.scene.find_node("chip").unwrap().draw.as_ref().unwrap().rules[0];
+        assert!(parsed
+            .scene
+            .find_node("back")
+            .unwrap()
+            .colour_group
+            .as_ref()
+            .unwrap()
+            .dealt());
+        let rule = &parsed
+            .scene
+            .find_node("chip")
+            .unwrap()
+            .draw
+            .as_ref()
+            .unwrap()
+            .rules[0];
         assert!(rule.dealt && rule.value.is_empty());
         // dealt is never final, needs the four colours, and needs a dealing button.
-        assert!(parse_strict_gssh3_live(&dealt.replace(r#"hue: dealt; hue: "none";"#, "hue: dealt;")).is_err());
+        assert!(parse_strict_gssh3_live(
+            &dealt.replace(r#"hue: dealt; hue: "none";"#, "hue: dealt;")
+        )
+        .is_err());
         assert!(parse_strict_gssh3_live(&dealt.replace("@value yellow { } ", "")).is_err());
-        assert!(parse_strict_gssh3_live(&dealt.replace("colour-group: deal;", "colour-group: blue;")).is_err());
-        assert!(parsed.entries.iter().any(|e| e.kind == "property" && e.name == "sky"));
+        assert!(parse_strict_gssh3_live(
+            &dealt.replace("colour-group: deal;", "colour-group: blue;")
+        )
+        .is_err());
+        assert!(parsed
+            .entries
+            .iter()
+            .any(|e| e.kind == "property" && e.name == "sky"));
     }
 
     #[test]
@@ -5611,19 +5798,43 @@ mod live_tests {
         let apps = &parsed.declarations.apps[0];
         assert_eq!(apps.name, "tv");
         assert_eq!(apps.authored_id.as_deref(), Some("apps.tv"));
-        assert_eq!(apps.apps[1], ("pairs".to_string(), "com.goya.arachnid.pairs".to_string()));
-        assert!(parsed.entries.iter().any(|e| e.kind == "apps" && e.name == "tv"));
+        assert_eq!(
+            apps.apps[1],
+            ("pairs".to_string(), "com.goya.arachnid.pairs".to_string())
+        );
+        assert!(parsed
+            .entries
+            .iter()
+            .any(|e| e.kind == "apps" && e.name == "tv"));
         // Only the four colours, once, on buttons; apps need at least one
         // entry and unique names.
-        assert!(parse_strict_gssh3_live(&src.replace("remote-colour: red", "remote-colour: purple")).is_err());
-        assert!(parse_strict_gssh3_live(&src.replace("remote-colour: red;", "remote-colour: red; remote-colour: blue;")).is_err());
+        assert!(parse_strict_gssh3_live(
+            &src.replace("remote-colour: red", "remote-colour: purple")
+        )
+        .is_err());
+        assert!(parse_strict_gssh3_live(&src.replace(
+            "remote-colour: red;",
+            "remote-colour: red; remote-colour: blue;"
+        ))
+        .is_err());
         let on_cell = src.replace(
             r#"@cell status { id: "status";"#,
             r#"@cell status { id: "status"; remote-colour: blue;"#,
         );
-        assert_eq!(parse_strict_gssh3_live(&on_cell).unwrap_err().code, "GY-E1013");
-        assert!(parse_strict_gssh3_live(&src.replace(r#"app pairs: "com.goya.arachnid.pairs";"#, r#"app browser: "x";"#)).is_err());
-        assert!(parse_strict_gssh3_live(&src.replace(r#"app browser: "com.webos.app.browser";"#, r#"app browser: "";"#)).is_err());
+        assert_eq!(
+            parse_strict_gssh3_live(&on_cell).unwrap_err().code,
+            "GY-E1013"
+        );
+        assert!(parse_strict_gssh3_live(&src.replace(
+            r#"app pairs: "com.goya.arachnid.pairs";"#,
+            r#"app browser: "x";"#
+        ))
+        .is_err());
+        assert!(parse_strict_gssh3_live(&src.replace(
+            r#"app browser: "com.webos.app.browser";"#,
+            r#"app browser: "";"#
+        ))
+        .is_err());
         // Approved profiles refuse both rather than drop them.
         assert_eq!(parse_strict_gssh3(&src).unwrap_err().code, "GY-E1012");
         let apps_only = LIVE.replace(

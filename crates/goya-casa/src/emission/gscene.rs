@@ -150,6 +150,7 @@ fn empty_cell() -> SceneCell {
         remote_colour: None,
         colour_group: None,
         sky: None,
+        contrast_sky: false,
         present_when: None,
         fill_to: None,
         fill_period_s: None,

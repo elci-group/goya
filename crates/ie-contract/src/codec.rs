@@ -13,17 +13,26 @@ use crate::PROTOCOL_VERSION;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CodecError {
     /// Buffer ended where a complete field was required.
-    Truncated { need: usize, have: usize },
+    Truncated {
+        need: usize,
+        have: usize,
+    },
     /// A count/length exceeded what the remaining buffer could contain;
     /// rejected before allocation.
-    ImplausibleLength { declared: u64, remaining: usize },
+    ImplausibleLength {
+        declared: u64,
+        remaining: usize,
+    },
     UnknownDType(u8),
     UnknownStatus(u8),
     UnknownErrorCode(u16),
     InvalidUtf8,
     /// Protocol version mismatch is a contract violation, not a decode error
     /// variant: capability descriptors carry it and receivers must reject.
-    VersionMismatch { local: u32, remote: u32 },
+    VersionMismatch {
+        local: u32,
+        remote: u32,
+    },
     /// Encoded message exceeds MAX_MESSAGE_BYTES.
     TooLarge(u64),
 }
@@ -91,7 +100,10 @@ impl<'a> Reader<'a> {
 
     fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         if self.remaining() < n {
-            return Err(CodecError::Truncated { need: n, have: self.remaining() });
+            return Err(CodecError::Truncated {
+                need: n,
+                have: self.remaining(),
+            });
         }
         let s = &self.buf[self.pos..self.pos + n];
         self.pos += n;
@@ -130,7 +142,10 @@ impl<'a> Reader<'a> {
     fn bytes(&mut self) -> Result<&'a [u8]> {
         let len = self.u32()? as u64;
         if len > self.remaining() as u64 {
-            return Err(CodecError::ImplausibleLength { declared: len, remaining: self.remaining() });
+            return Err(CodecError::ImplausibleLength {
+                declared: len,
+                remaining: self.remaining(),
+            });
         }
         self.take(len as usize)
     }
@@ -149,7 +164,10 @@ impl<'a> Reader<'a> {
     fn counted(&mut self, min_elem: usize) -> Result<u32> {
         let n = self.u32()? as u64;
         if n.saturating_mul(min_elem as u64) > self.remaining() as u64 {
-            return Err(CodecError::ImplausibleLength { declared: n, remaining: self.remaining() });
+            return Err(CodecError::ImplausibleLength {
+                declared: n,
+                remaining: self.remaining(),
+            });
         }
         Ok(n as u32)
     }
@@ -178,7 +196,9 @@ pub fn encode_tensor(out: &mut Vec<u8>, t: &TensorData) -> Result<()> {
         None => put_u8(out, 0),
     }
     if out.len() + 8 + t.data.len() > MAX_MESSAGE_BYTES as usize {
-        return Err(CodecError::TooLarge(out.len() as u64 + 8 + t.data.len() as u64));
+        return Err(CodecError::TooLarge(
+            out.len() as u64 + 8 + t.data.len() as u64,
+        ));
     }
     put_u64(out, t.data.len() as u64);
     out.extend_from_slice(&t.data);
@@ -203,7 +223,12 @@ pub fn decode_tensor(r: &mut Reader<'_>) -> Result<TensorData> {
         });
     }
     let data = r.take(payload_len)?.to_vec();
-    let desc = TensorDesc { dtype, dims, quant_scale, quant_zero_point };
+    let desc = TensorDesc {
+        dtype,
+        dims,
+        quant_scale,
+        quant_zero_point,
+    };
     TensorData::new(desc, data).map_err(|_| CodecError::ImplausibleLength {
         declared: payload_len as u64,
         remaining: 0,
@@ -230,7 +255,10 @@ pub fn decode_capability(buf: &[u8]) -> Result<(CapabilityDescriptor, usize)> {
     let mut r = Reader { buf, pos: 0 };
     let protocol_version = r.u32()?;
     if protocol_version != PROTOCOL_VERSION {
-        return Err(CodecError::VersionMismatch { local: PROTOCOL_VERSION, remote: protocol_version });
+        return Err(CodecError::VersionMismatch {
+            local: PROTOCOL_VERSION,
+            remote: protocol_version,
+        });
     }
     let endpoint_id = r.string()?;
     let epoch = r.u64()?;
@@ -314,10 +342,10 @@ pub fn encode_response(out: &mut Vec<u8>, resp: &Response) -> Result<()> {
             put_u16(out, e.code());
             let detail = match e {
                 TypedError::UnsupportedOp { op } => op.clone(),
-                TypedError::InvalidTensor { reason } | TypedError::PolicyDenied { reason }
-                | TypedError::ResourceExhausted { reason } | TypedError::Internal { reason } => {
-                    reason.clone()
-                }
+                TypedError::InvalidTensor { reason }
+                | TypedError::PolicyDenied { reason }
+                | TypedError::ResourceExhausted { reason }
+                | TypedError::Internal { reason } => reason.clone(),
                 TypedError::ModelMissing { digest } => digest.clone(),
                 TypedError::VersionMismatch { local, remote } => {
                     format!("{local}:{remote}")
@@ -349,8 +377,8 @@ pub fn decode_response(buf: &[u8]) -> Result<(Response, usize)> {
         2 => {
             let code = r.u16()?;
             let detail = r.string()?;
-            let e = TypedError::from_code(code, &detail)
-                .ok_or(CodecError::UnknownErrorCode(code))?;
+            let e =
+                TypedError::from_code(code, &detail).ok_or(CodecError::UnknownErrorCode(code))?;
             Status::Failed(e)
         }
         other => return Err(CodecError::UnknownStatus(other)),
@@ -425,9 +453,15 @@ mod tests {
             Status::Completed,
             Status::Failed(TypedError::UnsupportedOp { op: "gelu".into() }),
             Status::Failed(TypedError::UntrustedPeer),
-            Status::Failed(TypedError::VersionMismatch { local: 1, remote: 2 }),
+            Status::Failed(TypedError::VersionMismatch {
+                local: 1,
+                remote: 2,
+            }),
         ] {
-            let resp = Response { status: status.clone(), ..base.clone() };
+            let resp = Response {
+                status: status.clone(),
+                ..base.clone()
+            };
             let mut buf = Vec::new();
             encode_response(&mut buf, &resp).unwrap();
             let (back, _) = decode_response(&buf).unwrap();
@@ -467,7 +501,10 @@ mod tests {
         let mut buf = Vec::new();
         encode_request(&mut buf, &sample_request()).unwrap();
         for cut in [0usize, 1, 8, 40, buf.len() - 1] {
-            assert!(decode_request(&buf[..cut]).is_err(), "cut at {cut} must fail");
+            assert!(
+                decode_request(&buf[..cut]).is_err(),
+                "cut at {cut} must fail"
+            );
         }
     }
 
@@ -487,20 +524,20 @@ mod tests {
         let mut buf = Vec::new();
         encode_request(&mut buf, &req).unwrap();
         let expected: Vec<u8> = [
-            1u64.to_le_bytes().as_slice(),      // request_id
-            &[0u8; 32],                         // model_sha256
-            1u32.to_le_bytes().as_slice(),      // input count
-            &[1u8],                             // dtype F32
-            1u32.to_le_bytes().as_slice(),      // rank
-            1u64.to_le_bytes().as_slice(),      // dim
-            &[0u8],                             // quant_scale none
-            &[0u8],                             // quant_zero_point none
-            4u64.to_le_bytes().as_slice(),      // payload len
-            1.5f32.to_le_bytes().as_slice(),    // payload
-            100u64.to_le_bytes().as_slice(),    // deadline
-            2u64.to_le_bytes().as_slice(),      // lease
-            &[0u8; 32],                         // policy digest
-            0u32.to_le_bytes().as_slice(),      // output count
+            1u64.to_le_bytes().as_slice(),   // request_id
+            &[0u8; 32],                      // model_sha256
+            1u32.to_le_bytes().as_slice(),   // input count
+            &[1u8],                          // dtype F32
+            1u32.to_le_bytes().as_slice(),   // rank
+            1u64.to_le_bytes().as_slice(),   // dim
+            &[0u8],                          // quant_scale none
+            &[0u8],                          // quant_zero_point none
+            4u64.to_le_bytes().as_slice(),   // payload len
+            1.5f32.to_le_bytes().as_slice(), // payload
+            100u64.to_le_bytes().as_slice(), // deadline
+            2u64.to_le_bytes().as_slice(),   // lease
+            &[0u8; 32],                      // policy digest
+            0u32.to_le_bytes().as_slice(),   // output count
         ]
         .concat();
         assert_eq!(buf, expected);

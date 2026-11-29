@@ -25,8 +25,11 @@ pub fn compile_all(parsed: &goya_lang::ParsedScene) -> Result<Vec<Compiled>, Vec
         match compile(&parsed.scene.name, g) {
             Ok(c) => out.push(c),
             Err(why) => diags.push(
-                Diagnostic::new(Code::GraphicNotCompiled, format!("@graphic {}: {why}", g.name))
-                    .at(Some(g.range)),
+                Diagnostic::new(
+                    Code::GraphicNotCompiled,
+                    format!("@graphic {}: {why}", g.name),
+                )
+                .at(Some(g.range)),
             ),
         }
     }
@@ -37,14 +40,16 @@ pub fn compile_all(parsed: &goya_lang::ParsedScene) -> Result<Vec<Compiled>, Vec
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     fn node() -> Option<std::path::PathBuf> {
         if std::env::var_os("ARACHNID_SKIP_NODE").is_some() {
             return None;
         }
-        ["/usr/bin/node", "/usr/local/bin/node"].iter().map(std::path::PathBuf::from).find(|p| p.exists())
+        ["/usr/bin/node", "/usr/local/bin/node"]
+            .iter()
+            .map(std::path::PathBuf::from)
+            .find(|p| p.exists())
     }
 
     /// The generated `gvi.js` decodes every state of every shared
@@ -77,7 +82,11 @@ mod tests {
                 .unwrap();
             let text = String::from_utf8_lossy(&out.stdout);
             eprintln!("{} ({} bytes): {}", v.label, v.bytes.len(), text.trim());
-            assert!(out.status.success() && text.starts_with("PASS"), "{}: {text}", v.label);
+            assert!(
+                out.status.success() && text.starts_with("PASS"),
+                "{}: {text}",
+                v.label
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -43,7 +43,11 @@ fn cancel_after_completion_preserves_result() {
     l.run_one(0);
     // Race modeled sequentially: completion won.
     let st = l.cancel(1).unwrap();
-    assert_eq!(st, Status::Pending, "finished entry must not report Cancelled");
+    assert_eq!(
+        st,
+        Status::Pending,
+        "finished entry must not report Cancelled"
+    );
     let (status, out) = l.poll(1).unwrap();
     assert_eq!(status, Status::Completed);
     assert_eq!(out.len(), 1);
@@ -53,7 +57,10 @@ fn cancel_after_completion_preserves_result() {
 #[test]
 fn cancel_unknown_id_is_typed_error() {
     let mut l = ledger();
-    assert!(matches!(l.cancel(999), Err(TypedError::InvalidTensor { .. })));
+    assert!(matches!(
+        l.cancel(999),
+        Err(TypedError::InvalidTensor { .. })
+    ));
 }
 
 /// Poll-twice: first poll consumes the terminal result; the second must
@@ -77,7 +84,10 @@ fn poll_twice_second_reports_unknown_outcome() {
 #[test]
 fn poll_unknown_id_is_typed_error() {
     let mut l = ledger();
-    assert!(matches!(l.poll(31337), Err(TypedError::InvalidTensor { .. })));
+    assert!(matches!(
+        l.poll(31337),
+        Err(TypedError::InvalidTensor { .. })
+    ));
 }
 
 /// Submit-after-saturation then recovery: quota is respected; cancelling
@@ -179,6 +189,9 @@ fn retention_eviction_reports_unknown_not_replay() {
 #[test]
 fn zero_deadline_rejected_at_admission() {
     let mut l = ledger();
-    assert!(matches!(l.submit(request(1, 0)), Err(TypedError::DeadlineExceeded)));
+    assert!(matches!(
+        l.submit(request(1, 0)),
+        Err(TypedError::DeadlineExceeded)
+    ));
     assert_eq!(l.queue_depth(), 0);
 }

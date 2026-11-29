@@ -28,12 +28,17 @@ impl SplitMix64 {
 }
 
 fn unpack(t: &ie_contract::tensors::TensorData) -> Vec<f32> {
-    t.data.chunks_exact(4)
+    t.data
+        .chunks_exact(4)
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect()
 }
 
-fn fixture(op: GoldenOp, inputs: Vec<ie_contract::tensors::TensorData>, shape: Vec<u64>) -> GoldenFixture {
+fn fixture(
+    op: GoldenOp,
+    inputs: Vec<ie_contract::tensors::TensorData>,
+    shape: Vec<u64>,
+) -> GoldenFixture {
     GoldenFixture {
         name: format!("grid-{}", op.name()),
         op,
@@ -64,16 +69,17 @@ fn add_cross_check_exact_and_tolerance_grid() {
             assert_eq!(out.desc.dims, vec![len as u64]);
             let got = unpack(&out);
             // Exact equality between the two independent implementations.
-            assert_eq!(
-                got.len(),
-                reference.len(),
-                "add len mismatch at len={len}"
-            );
+            assert_eq!(got.len(), reference.len(), "add len mismatch at len={len}");
             for (i, (g, r)) in got.iter().zip(&reference).enumerate() {
-                assert_eq!(g.to_bits(), r.to_bits(), "add exact mismatch at len={len} i={i}");
+                assert_eq!(
+                    g.to_bits(),
+                    r.to_bits(),
+                    "add exact mismatch at len={len} i={i}"
+                );
             }
             // Tolerance pass against the frozen golden check.
-            f.check(&got).unwrap_or_else(|e| panic!("add tolerance fail at len={len}: {e}"));
+            f.check(&got)
+                .unwrap_or_else(|e| panic!("add tolerance fail at len={len}: {e}"));
         }
     }
 }

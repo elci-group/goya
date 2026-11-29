@@ -105,6 +105,9 @@ mod tests {
             outputs: vec![],
             timing_us: [10, 20, 30],
         };
-        assert_eq!(resp.status, Status::Failed(TypedError::UnsupportedOp { op: "atan2".into() }));
+        assert_eq!(
+            resp.status,
+            Status::Failed(TypedError::UnsupportedOp { op: "atan2".into() })
+        );
     }
 }

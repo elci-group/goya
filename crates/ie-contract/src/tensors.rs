@@ -65,7 +65,9 @@ impl TensorDesc {
         let mut product: u64 = 1;
         for &d in &self.dims {
             if d == 0 {
-                return Err(TypedError::InvalidTensor { reason: "zero dimension".into() });
+                return Err(TypedError::InvalidTensor {
+                    reason: "zero dimension".into(),
+                });
             }
             if d > MAX_DIM {
                 return Err(TypedError::InvalidTensor {
@@ -74,17 +76,22 @@ impl TensorDesc {
             }
             product = product
                 .checked_mul(d)
-                .ok_or_else(|| TypedError::InvalidTensor { reason: "shape product overflow".into() })?;
+                .ok_or_else(|| TypedError::InvalidTensor {
+                    reason: "shape product overflow".into(),
+                })?;
         }
         let bytes = product
             .checked_mul(self.dtype.element_size() as u64)
-            .ok_or_else(|| TypedError::InvalidTensor { reason: "byte length overflow".into() })?;
+            .ok_or_else(|| TypedError::InvalidTensor {
+                reason: "byte length overflow".into(),
+            })?;
         if bytes > MAX_TENSOR_BYTES {
             return Err(TypedError::InvalidTensor {
                 reason: format!("{bytes} bytes exceeds MAX_TENSOR_BYTES {MAX_TENSOR_BYTES}"),
             });
         }
-        if self.dtype == DType::F32 && (self.quant_scale.is_some() || self.quant_zero_point.is_some())
+        if self.dtype == DType::F32
+            && (self.quant_scale.is_some() || self.quant_zero_point.is_some())
         {
             return Err(TypedError::InvalidTensor {
                 reason: "quantisation metadata on F32 tensor".into(),
@@ -126,7 +133,12 @@ mod tests {
     use super::*;
 
     fn f32_desc(dims: &[u64]) -> TensorDesc {
-        TensorDesc { dtype: DType::F32, dims: dims.to_vec(), quant_scale: None, quant_zero_point: None }
+        TensorDesc {
+            dtype: DType::F32,
+            dims: dims.to_vec(),
+            quant_scale: None,
+            quant_zero_point: None,
+        }
     }
 
     #[test]
@@ -145,7 +157,10 @@ mod tests {
             quant_scale: None,
             quant_zero_point: None,
         };
-        assert!(matches!(d.payload_len(), Err(TypedError::InvalidTensor { .. })));
+        assert!(matches!(
+            d.payload_len(),
+            Err(TypedError::InvalidTensor { .. })
+        ));
     }
 
     #[test]

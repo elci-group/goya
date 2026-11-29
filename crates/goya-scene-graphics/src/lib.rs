@@ -18,17 +18,18 @@
 //! * **Conformance.** [`reference_json`] reports every state as the
 //!   reference decoder sees it, for the targets' runtime decoders to match.
 
+use goya_graphics_ir::{
+    Affine, Drawing, Fill, FillRule, Item, LineCap, LineJoin, Path, Point, Rgba8, Segment, Stroke,
+    Style,
+};
+use goya_gva::GvaLimits;
 use goya_gvi::{
     compile_with, AlbitProfile, Bake, Budget, CompileOptions, Dimension, Effect, GviLimits,
     Inventory, OperativeProfile, Reachability, Selector, StateModel, Value,
 };
-use goya_graphics_ir::{Affine, Drawing, Fill, FillRule, Item, LineCap, LineJoin, Path, Point, Rgba8, Segment, Stroke, Style};
-use goya_gva::GvaLimits;
-use goya_lang::graphic::{GraphicDecl, GraphicEffect, Geometry, PathCmd, Selector as Sel};
+use goya_lang::graphic::{Geometry, GraphicDecl, GraphicEffect, PathCmd, Selector as Sel};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
-
-
 
 /// Differential depth Arachnid asks GVI-D for.
 pub const DIFF_DEPTH: u32 = 8;
@@ -119,7 +120,10 @@ pub fn geometry_cmds(g: &Geometry) -> Vec<PathCmd> {
 
 fn style_of(fill: Option<u32>, stroke: Option<u32>, width: Option<f64>) -> Style {
     Style {
-        fill: fill.map(|c| Fill { colour: colour(c), rule: FillRule::NonZero }),
+        fill: fill.map(|c| Fill {
+            colour: colour(c),
+            rule: FillRule::NonZero,
+        }),
         stroke: stroke.map(|c| Stroke {
             colour: colour(c),
             width: mp(width.unwrap_or(1.0)).max(1) as u32,
@@ -180,7 +184,11 @@ pub fn lower(scene: &str, g: &GraphicDecl) -> Result<(Drawing, StateModel), Stri
                         value = value.with(Effect::Transform(sel(s), t));
                     }
                     GraphicEffect::Move(s, dx, dy) => {
-                        let t = Affine { e: mp(*dx), f: mp(*dy), ..Affine::IDENTITY };
+                        let t = Affine {
+                            e: mp(*dx),
+                            f: mp(*dy),
+                            ..Affine::IDENTITY
+                        };
                         value = value.with(Effect::Transform(sel(s), t));
                     }
                     GraphicEffect::Fade(s, f) => {
@@ -190,7 +198,8 @@ pub fn lower(scene: &str, g: &GraphicDecl) -> Result<(Drawing, StateModel), Stri
                         let Selector::Items(ids) = sel(s) else {
                             for (i, shape) in g.shapes.iter().enumerate() {
                                 let style = style_of(Some(*rgb), shape.stroke, shape.stroke_width);
-                                value = value.with(Effect::Restyle(Selector::Items(vec![i as u32]), style));
+                                value = value
+                                    .with(Effect::Restyle(Selector::Items(vec![i as u32]), style));
                             }
                             continue;
                         };
@@ -202,7 +211,8 @@ pub fn lower(scene: &str, g: &GraphicDecl) -> Result<(Drawing, StateModel), Stri
                     }
                     GraphicEffect::Morph(shape, target, t) => {
                         let i = index(shape).ok_or_else(|| format!("unknown shape {shape}"))?;
-                        let target = path_from(target).ok_or_else(|| format!("morph target of {shape} is not drawable"))?;
+                        let target = path_from(target)
+                            .ok_or_else(|| format!("morph target of {shape} is not drawable"))?;
                         value = value.with(Effect::Morph(
                             Selector::Items(vec![i]),
                             Arc::new(target),
@@ -215,7 +225,11 @@ pub fn lower(scene: &str, g: &GraphicDecl) -> Result<(Drawing, StateModel), Stri
         }
         dims.push(Dimension::discrete(&d.name, values));
     }
-    let drawing = Drawing { width: mp(g.canvas.0) as u32, height: mp(g.canvas.1) as u32, items };
+    let drawing = Drawing {
+        width: mp(g.canvas.0) as u32,
+        height: mp(g.canvas.1) as u32,
+        items,
+    };
     let model = StateModel {
         parent: format!("{scene}#{}", g.authored_id.as_deref().unwrap_or(&g.name)),
         dimensions: dims,
@@ -233,9 +247,15 @@ pub fn compile(scene: &str, g: &GraphicDecl) -> Result<Compiled, String> {
     let kept = compile_encoding(scene, g, false)?;
     let baked = compile_encoding(scene, g, true)?;
     Ok(if baked.bytes.len() < kept.bytes.len() {
-        Compiled { other_size: kept.bytes.len(), ..baked }
+        Compiled {
+            other_size: kept.bytes.len(),
+            ..baked
+        }
     } else {
-        Compiled { other_size: baked.bytes.len(), ..kept }
+        Compiled {
+            other_size: baked.bytes.len(),
+            ..kept
+        }
     })
 }
 
@@ -250,13 +270,16 @@ pub fn compile_encoding(scene: &str, g: &GraphicDecl, bake: bool) -> Result<Comp
         albit: AlbitProfile::Provenance,
         operative: OperativeProfile::Fast,
     };
-    let bytes = compile_with(&drawing, &model, &budget, &gva, options).map_err(|e| e.to_string())?;
+    let bytes =
+        compile_with(&drawing, &model, &budget, &gva, options).map_err(|e| e.to_string())?;
     let (is_baked, other) = (bake, 0);
     let binding = model
         .binding(drawing.items.len() as u32, &budget)
         .map_err(|e| e.to_string())?;
-    let inv = Inventory::open(&bytes, &binding, &GviLimits::default()).map_err(|e| e.to_string())?;
-    inv.verify_against(&drawing, &model, &budget, &gva).map_err(|e| e.to_string())?;
+    let inv =
+        Inventory::open(&bytes, &binding, &GviLimits::default()).map_err(|e| e.to_string())?;
+    inv.verify_against(&drawing, &model, &budget, &gva)
+        .map_err(|e| e.to_string())?;
     let dims = g
         .dimensions
         .iter()
@@ -301,7 +324,9 @@ pub fn reference_json_for(
     model: &StateModel,
     radices: &[usize],
 ) -> Result<String, String> {
-    let binding = model.binding(drawing.items.len() as u32, &Budget::default()).map_err(|e| e.to_string())?;
+    let binding = model
+        .binding(drawing.items.len() as u32, &Budget::default())
+        .map_err(|e| e.to_string())?;
     let inv = Inventory::open(bytes, &binding, &GviLimits::default()).map_err(|e| e.to_string())?;
     let paths = inv.decode_geometry().map_err(|e| e.to_string())?;
     let total: usize = radices.iter().product();
@@ -324,19 +349,40 @@ pub fn reference_json_for(
                     Segment::MoveTo(q) => format!("[0,{},{}]", q.x, q.y),
                     Segment::LineTo(q) => format!("[1,{},{}]", q.x, q.y),
                     Segment::QuadTo(a, q) => format!("[2,{},{},{},{}]", a.x, a.y, q.x, q.y),
-                    Segment::CubicTo(a, b, q) => format!("[3,{},{},{},{},{},{}]", a.x, a.y, b.x, b.y, q.x, q.y),
+                    Segment::CubicTo(a, b, q) => {
+                        format!("[3,{},{},{},{},{},{}]", a.x, a.y, b.x, b.y, q.x, q.y)
+                    }
                     Segment::Close => "[4]".to_string(),
                 })
                 .collect();
             let st = p.style(i);
-            let fill = st.fill.map_or("null".into(), |f| format!("[{},{},{},{},{}]", f.colour.r, f.colour.g, f.colour.b, f.colour.a, matches!(f.rule, FillRule::EvenOdd) as u8));
-            let stroke = st.stroke.map_or("null".into(), |k| format!("[{},{},{},{},{},{}]", k.colour.r, k.colour.g, k.colour.b, k.colour.a, k.width, k.cap as u8));
+            let fill = st.fill.map_or("null".into(), |f| {
+                format!(
+                    "[{},{},{},{},{}]",
+                    f.colour.r,
+                    f.colour.g,
+                    f.colour.b,
+                    f.colour.a,
+                    matches!(f.rule, FillRule::EvenOdd) as u8
+                )
+            });
+            let stroke = st.stroke.map_or("null".into(), |k| {
+                format!(
+                    "[{},{},{},{},{},{}]",
+                    k.colour.r, k.colour.g, k.colour.b, k.colour.a, k.width, k.cap as u8
+                )
+            });
             let t = p.transform(i);
             items.push(format!(
                 "[{},[{}],[{fill},{stroke}],[{},{},{},{},{},{}],{}]",
                 p.item(i),
                 segs.join(","),
-                t.a, t.b, t.c, t.d, t.e, t.f,
+                t.a,
+                t.b,
+                t.c,
+                t.d,
+                t.e,
+                t.f,
                 p.opacity(i)
             ));
         }
@@ -344,7 +390,6 @@ pub fn reference_json_for(
     }
     Ok(format!("[{}]", states.join(",\n")))
 }
-
 
 /// One conformance vector: an inventory and what the reference decoder
 /// reports for every reachable state ([`reference_json_for`]). Targets
@@ -391,8 +436,15 @@ fn vector(label: String, bytes: Vec<u8>, drawing: &Drawing, model: &StateModel) 
             _ => 0,
         })
         .collect();
-    let reference = reference_json_for(&bytes, drawing, model, &radices).expect("reference decoder opens its own output");
-    Vector { label, sha256: hex(&Sha256::digest(&bytes)), bytes, radices, reference }
+    let reference = reference_json_for(&bytes, drawing, model, &radices)
+        .expect("reference decoder opens its own output");
+    Vector {
+        label,
+        sha256: hex(&Sha256::digest(&bytes)),
+        bytes,
+        radices,
+        reference,
+    }
 }
 
 /// Conformance vectors: both encodings of each `(scene source, graphic
@@ -403,7 +455,13 @@ fn vector(label: String, bytes: Vec<u8>, drawing: &Drawing, model: &StateModel) 
 pub fn conformance_vectors(graphics: &[(&str, &str)]) -> Vec<Vector> {
     let parse = |src: &str, name: &str| {
         let parsed = goya_lang::parse_strict_gssh4_live(src).expect("vector scenes are admitted");
-        let g = parsed.declarations.graphics.iter().find(|g| g.name == name).expect("named graphic").clone();
+        let g = parsed
+            .declarations
+            .graphics
+            .iter()
+            .find(|g| g.name == name)
+            .expect("named graphic")
+            .clone();
         (parsed.scene.name.clone(), g)
     };
     let mut out = Vec::new();
@@ -413,7 +471,12 @@ pub fn conformance_vectors(graphics: &[(&str, &str)]) -> Vec<Vector> {
         let (drawing, model) = lower(scene, g).expect("vector graphics lower");
         for bake in [false, true] {
             let c = compile_encoding(scene, g, bake).expect("vector graphics compile");
-            out.push(vector(format!("{} (bake {bake})", g.name), c.bytes, &drawing, &model));
+            out.push(vector(
+                format!("{} (bake {bake})", g.name),
+                c.bytes,
+                &drawing,
+                &model,
+            ));
         }
     }
     let (scene, badge) = parse(STRESS, "badge");
@@ -427,27 +490,73 @@ pub fn conformance_vectors(graphics: &[(&str, &str)]) -> Vec<Vector> {
     for k in 0..60u32 {
         let (r, g, b) = palette[k as usize % palette.len()];
         let style = Style {
-            fill: Some(Fill { colour: Rgba8::new(r, g, b, 255), rule: FillRule::NonZero }),
-            stroke: Some(Stroke { colour: Rgba8::new(244, 241, 234, 255), width: 1000 + 100 * k, cap: LineCap::Round, join: LineJoin::Round }),
+            fill: Some(Fill {
+                colour: Rgba8::new(r, g, b, 255),
+                rule: FillRule::NonZero,
+            }),
+            stroke: Some(Stroke {
+                colour: Rgba8::new(244, 241, 234, 255),
+                width: 1000 + 100 * k,
+                cap: LineCap::Round,
+                join: LineJoin::Round,
+            }),
         };
-        tint.push(Value::new(&format!("t{k}")).with(Effect::Restyle(Selector::Items(vec![0]), style)));
+        tint.push(
+            Value::new(&format!("t{k}")).with(Effect::Restyle(Selector::Items(vec![0]), style)),
+        );
     }
     model.dimensions[0] = Dimension::discrete("tint", tint);
     // A morph-heavy dimension: differential geometry pays off without GVI-O.
-    let swell = |rx: f64, ry: f64| Arc::new(path_from(&geometry_cmds(&Geometry::Ellipse { cx: 60.0, cy: 60.0, rx, ry })).expect("ellipse path"));
+    let swell = |rx: f64, ry: f64| {
+        Arc::new(
+            path_from(&geometry_cmds(&Geometry::Ellipse {
+                cx: 60.0,
+                cy: 60.0,
+                rx,
+                ry,
+            }))
+            .expect("ellipse path"),
+        )
+    };
     let wave = (0..12u32)
-        .map(|k| Value::new(&format!("w{k}")).with(Effect::Morph(Selector::Items(vec![0]), swell(40.0 + 2.0 * f64::from(k), 52.0 - f64::from(k)), 65536 * k / 11)))
+        .map(|k| {
+            Value::new(&format!("w{k}")).with(Effect::Morph(
+                Selector::Items(vec![0]),
+                swell(40.0 + 2.0 * f64::from(k), 52.0 - f64::from(k)),
+                65536 * k / 11,
+            ))
+        })
         .collect();
     model.dimensions.push(Dimension::discrete("wave", wave));
     // Strided keys in a large domain: packed keys beat a bitmap.
-    let sparse: Vec<Vec<(u16, u16)>> = (1..12u16).map(|v| vec![(2, v)]).chain((1..5u16).map(|g| vec![(1, g)])).collect();
+    let sparse: Vec<Vec<(u16, u16)>> = (1..12u16)
+        .map(|v| vec![(2, v)])
+        .chain((1..5u16).map(|g| vec![(1, g)]))
+        .collect();
     let bitmap: Vec<Vec<(u16, u16)>> = (0..40u16).map(|v| vec![(0, v), (1, v % 5)]).collect();
     for (name, exclusions) in [("product", vec![]), ("bitmap", bitmap), ("packed", sparse)] {
         model.reachability = Reachability::Product { exclusions };
         for operative in [OperativeProfile::Off, OperativeProfile::Fast] {
-            let options = CompileOptions { bake: Bake::Transforms, max_diff_depth: DIFF_DEPTH, albit: AlbitProfile::Provenance, operative };
-            let bytes = compile_with(&drawing, &model, &Budget::default(), &GvaLimits::default(), options).expect("api vectors compile");
-            out.push(vector(format!("api {name} ({operative:?})"), bytes, &drawing, &model));
+            let options = CompileOptions {
+                bake: Bake::Transforms,
+                max_diff_depth: DIFF_DEPTH,
+                albit: AlbitProfile::Provenance,
+                operative,
+            };
+            let bytes = compile_with(
+                &drawing,
+                &model,
+                &Budget::default(),
+                &GvaLimits::default(),
+                options,
+            )
+            .expect("api vectors compile");
+            out.push(vector(
+                format!("api {name} ({operative:?})"),
+                bytes,
+                &drawing,
+                &model,
+            ));
         }
     }
     out

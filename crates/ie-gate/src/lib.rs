@@ -100,7 +100,10 @@ pub fn compile_manifest(decls: &[FeatureDecl]) -> Result<CapabilityManifest, Str
     for d in decls {
         features.push(d.compile()?);
     }
-    Ok(CapabilityManifest { protocol_version: PROTOCOL_VERSION, features })
+    Ok(CapabilityManifest {
+        protocol_version: PROTOCOL_VERSION,
+        features,
+    })
 }
 
 /// Gate verdict with an explicit, presentable reason when unavailable.
@@ -145,7 +148,10 @@ impl Verdict {
 /// authentication as the Describe step); the gate performs no I/O.
 pub fn evaluate(feature: &CompiledFeature, cap: &CapabilityDescriptor) -> Verdict {
     if cap.protocol_version != PROTOCOL_VERSION {
-        return Verdict::VersionMismatch { local: PROTOCOL_VERSION, remote: cap.protocol_version };
+        return Verdict::VersionMismatch {
+            local: PROTOCOL_VERSION,
+            remote: cap.protocol_version,
+        };
     }
     let missing: Vec<String> = feature
         .decl
@@ -155,7 +161,9 @@ pub fn evaluate(feature: &CompiledFeature, cap: &CapabilityDescriptor) -> Verdic
         .cloned()
         .collect();
     if !missing.is_empty() {
-        return Verdict::Unsupported { missing_ops: missing };
+        return Verdict::Unsupported {
+            missing_ops: missing,
+        };
     }
     if feature.decl.max_input_bytes > cap.max_tensor_bytes {
         return Verdict::ResourceLimited {
@@ -169,13 +177,16 @@ pub fn evaluate(feature: &CompiledFeature, cap: &CapabilityDescriptor) -> Verdic
     // feature's requirement; this is honest absence of evidence, not
     // optimism.
     if cap.expiry_ms > 0 && cap.expiry_ms < feature.decl.max_latency_ms {
-        return Verdict::LatencyUnmet { required_ms: feature.decl.max_latency_ms };
+        return Verdict::LatencyUnmet {
+            required_ms: feature.decl.max_latency_ms,
+        };
     }
-    if feature.decl.sensitivity == Sensitivity::LocalOnly && cap.endpoint_id != "ie://local/cpu0"
-    {
+    if feature.decl.sensitivity == Sensitivity::LocalOnly && cap.endpoint_id != "ie://local/cpu0" {
         return Verdict::PolicyBlocked;
     }
-    Verdict::Available { endpoint_id: cap.endpoint_id.clone() }
+    Verdict::Available {
+        endpoint_id: cap.endpoint_id.clone(),
+    }
 }
 
 #[cfg(test)]
@@ -211,12 +222,17 @@ mod tests {
     #[test]
     fn gate_advertises_only_after_capable_authenticated_peer() {
         let f = feature().compile().unwrap();
-        assert!(evaluate(&f, &cap("ie://peer/esp0/0", &["add", "matmul"], 1 << 20, 10_000))
-            .is_available());
+        assert!(evaluate(
+            &f,
+            &cap("ie://peer/esp0/0", &["add", "matmul"], 1 << 20, 10_000)
+        )
+        .is_available());
         let v = evaluate(&f, &cap("ie://peer/esp0/0", &["add"], 1 << 20, 10_000));
         assert_eq!(
             v,
-            Verdict::Unsupported { missing_ops: vec!["matmul".into()] }
+            Verdict::Unsupported {
+                missing_ops: vec!["matmul".into()]
+            }
         );
         assert!(!v.remediation().is_empty());
     }
@@ -228,7 +244,10 @@ mod tests {
         c.protocol_version = PROTOCOL_VERSION + 1;
         assert_eq!(
             evaluate(&f, &c),
-            Verdict::VersionMismatch { local: PROTOCOL_VERSION, remote: PROTOCOL_VERSION + 1 }
+            Verdict::VersionMismatch {
+                local: PROTOCOL_VERSION,
+                remote: PROTOCOL_VERSION + 1
+            }
         );
     }
 
@@ -238,11 +257,17 @@ mod tests {
         d.sensitivity = Sensitivity::LocalOnly;
         let f = d.compile().unwrap();
         assert_eq!(
-            evaluate(&f, &cap("ie://peer/esp0/0", &["add", "matmul"], 1 << 20, 10_000)),
+            evaluate(
+                &f,
+                &cap("ie://peer/esp0/0", &["add", "matmul"], 1 << 20, 10_000)
+            ),
             Verdict::PolicyBlocked
         );
-        assert!(evaluate(&f, &cap("ie://local/cpu0", &["add", "matmul"], 1 << 20, 10_000))
-            .is_available());
+        assert!(evaluate(
+            &f,
+            &cap("ie://local/cpu0", &["add", "matmul"], 1 << 20, 10_000)
+        )
+        .is_available());
     }
 
     #[test]
@@ -253,7 +278,10 @@ mod tests {
             Verdict::ResourceLimited { .. }
         ));
         assert!(matches!(
-            evaluate(&f, &cap("ie://local/cpu0", &["add", "matmul"], 1 << 20, 100)),
+            evaluate(
+                &f,
+                &cap("ie://local/cpu0", &["add", "matmul"], 1 << 20, 100)
+            ),
             Verdict::LatencyUnmet { required_ms: 200 }
         ));
     }
