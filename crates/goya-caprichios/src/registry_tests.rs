@@ -80,6 +80,12 @@ fn host() -> HostProfile {
             monotonic_clock: true,
             checked_instant_add: true,
         },
+        direct_tuning_target: DirectTuningTarget::ProcessLocalRust,
+        direct_tuning_runtime: DirectTuningRuntime {
+            process_local_memory: true,
+            monotonic_clock: true,
+            tuning_relay: true,
+        },
         csv_target: CsvTarget::ProcessLocalRust,
         csv_host: CsvHost {
             pointer_width_bits: usize::BITS as u8,
@@ -141,6 +147,20 @@ fn host() -> HostProfile {
             network_session: true,
             utf8_strings: true,
         },
+        apple_a_accelerator_target: AppleAAcceleratorTarget::AppleA,
+        apple_a_accelerator_host: AppleAAcceleratorHost {
+            neural_engine: true,
+            neural_delegate: true,
+            fp16_model: true,
+            utf8_strings: true,
+        },
+        apple_m_accelerator_target: AppleMAcceleratorTarget::AppleM,
+        apple_m_accelerator_host: AppleMAcceleratorHost {
+            neural_engine: true,
+            neural_delegate: true,
+            fp16_model: true,
+            utf8_strings: true,
+        },
         mediatek_neural_accel_target: MediaTekAcceleratorTarget::MediaTek,
         mediatek_neural_accel_host: MediaTekAcceleratorHost {
             apu_dsp: true,
@@ -199,6 +219,16 @@ fn host() -> HostProfile {
             avx512: true,
             utf8_strings: true,
         },
+        amd_gpu_target: AmdGpuTarget::AmdHip,
+        amd_gpu_host: AmdGpuHost {
+            hip_device: true,
+            hip_runtime_api: true,
+        },
+        amd_apu_gpu_target: AmdApuGpuTarget::AmdApu,
+        amd_apu_gpu_host: AmdApuGpuHost {
+            hip_device: true,
+            hip_runtime_api: true,
+        },
         amd_threadripper_target: AmdThreadripperTarget::AmdThreadripper,
         amd_threadripper_host: AmdThreadripperHost {
             x86_64_runtime: true,
@@ -237,6 +267,13 @@ fn host() -> HostProfile {
             avx: true,
             avx2: true,
             avx512: true,
+            utf8_strings: true,
+        },
+        intel_gpu_target: IntelGpuTarget::IntelLevelZero,
+        intel_gpu_host: IntelGpuHost {
+            level_zero_device: true,
+            level_zero_runtime_api: true,
+            int8_model: true,
             utf8_strings: true,
         },
         accelerator_model_target: AcceleratorModelTarget::Device,
@@ -517,6 +554,35 @@ fn amd_apu_declaration() -> AmdApuDeclaration {
     }
 }
 
+fn amd_gpu_declaration() -> AmdGpuDeclaration {
+    AmdGpuDeclaration {
+        gpu: "Instinct MI300X".into(),
+        workload: crate::amd_gpu_caprichio::KernelWorkload::Int8Matrix,
+        workgroup_size: 256,
+        workgroups: 8,
+        max_lds_bytes: 4096,
+    }
+}
+
+fn amd_apu_gpu_declaration() -> AmdApuGpuDeclaration {
+    AmdApuGpuDeclaration {
+        apu: "Phoenix".into(),
+        workload: crate::amd_apu_gpu_caprichio::KernelWorkload::Int8Matrix,
+        workgroup_size: 256,
+        workgroups: 8,
+        max_lds_bytes: 4096,
+    }
+}
+
+fn intel_gpu_declaration() -> IntelGpuDeclaration {
+    IntelGpuDeclaration {
+        gpu: "Arc B580".into(),
+        workgroup_size: 256,
+        workgroups: 8,
+        max_slm_bytes: 4096,
+    }
+}
+
 fn amd_threadripper_declaration() -> AmdThreadripperDeclaration {
     AmdThreadripperDeclaration {
         cpu: "Threadripper Pro 7000WX".into(),
@@ -588,6 +654,24 @@ fn apple_pay() -> ApplePayDeclaration {
         merchant_id: "com.goya.registry.pay".into(),
         currency_code: "USD".into(),
         max_minor_units: 100_000,
+    }
+}
+
+fn apple_a_declaration() -> AppleADeclaration {
+    AppleADeclaration {
+        chip: "A17 Pro".into(),
+        layers: 32,
+        batch: 8,
+        max_weight_bytes: 4096,
+    }
+}
+
+fn apple_m_declaration() -> AppleMDeclaration {
+    AppleMDeclaration {
+        chip: "M4".into(),
+        layers: 32,
+        batch: 8,
+        max_weight_bytes: 4096,
     }
 }
 
@@ -2075,6 +2159,285 @@ fn amd_apu_contract_registers_exactly_and_fails_closed() {
 }
 
 #[test]
+fn amd_gpu_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::amd_gpu_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.hardware.gpu_compute.amd_gpu.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"hardware.gpu_compute"));
+    assert!(!supported_contracts().contains(&"goya.hardware.gpu_compute.v1"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        amd_gpu: Some(amd_gpu_declaration()),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "amd-radeon-checked-launch-plan"
+    );
+    assert_eq!(
+        negotiated[0].artifact.recipe_version(),
+        crate::amd_gpu_caprichio::RECIPE_VERSION
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("target=amd_hip\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("execution=none_attempted\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let missing = Request {
+        capabilities: vec![contract.into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&missing, host()),
+        Err(NegotiationError::MissingDeclaration {
+            capability: contract
+        })
+    );
+    let unexpected = Request {
+        amd_gpu: Some(amd_gpu_declaration()),
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&unexpected, host()),
+        Err(NegotiationError::UnexpectedDeclaration { kind: "amd_gpu" })
+    );
+
+    let mut unsupported_target = host();
+    unsupported_target.amd_gpu_target = AmdGpuTarget::CrossPlatform;
+    assert_eq!(
+        negotiate(&request, unsupported_target),
+        Err(NegotiationError::AmdGpu(
+            crate::amd_gpu_caprichio::AmdGpuDiagnostic::UnsupportedTarget
+        ))
+    );
+    let mut no_device = host();
+    no_device.amd_gpu_host.hip_device = false;
+    assert_eq!(
+        negotiate(&request, no_device),
+        Err(NegotiationError::AmdGpu(
+            crate::amd_gpu_caprichio::AmdGpuDiagnostic::MissingHipDevice
+        ))
+    );
+    let mut no_matrix = request.clone();
+    no_matrix.amd_gpu.as_mut().unwrap().gpu = "Radeon RX 5600 XT".into();
+    assert_eq!(
+        negotiate(&no_matrix, host()),
+        Err(NegotiationError::AmdGpu(
+            crate::amd_gpu_caprichio::AmdGpuDiagnostic::UnsupportedAccelerator
+        ))
+    );
+
+    let draft = Request {
+        capabilities: vec!["goya.hardware.gpu_compute.v1".into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&draft, host()),
+        Err(NegotiationError::UnknownCapability(
+            "goya.hardware.gpu_compute.v1".into()
+        ))
+    );
+}
+
+#[test]
+fn amd_apu_gpu_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::amd_apu_gpu_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.hardware.gpu_compute.amd_apu.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"hardware.gpu_compute.amd_apu"));
+    assert!(!supported_contracts().contains(&"goya.hardware.gpu_compute.amd_apu.v2"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        amd_apu_gpu: Some(amd_apu_gpu_declaration()),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "amd-apu-igpu-checked-launch-plan"
+    );
+    assert_eq!(
+        negotiated[0].artifact.recipe_version(),
+        crate::amd_apu_gpu_caprichio::RECIPE_VERSION
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("target=amd_apu_hip\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("vram=shared\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("execution=none_attempted\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let missing = Request {
+        capabilities: vec![contract.into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&missing, host()),
+        Err(NegotiationError::MissingDeclaration {
+            capability: contract
+        })
+    );
+    let unexpected = Request {
+        amd_apu_gpu: Some(amd_apu_gpu_declaration()),
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&unexpected, host()),
+        Err(NegotiationError::UnexpectedDeclaration {
+            kind: "amd_apu_gpu"
+        })
+    );
+
+    let mut unsupported_target = host();
+    unsupported_target.amd_apu_gpu_target = AmdApuGpuTarget::CrossPlatform;
+    assert_eq!(
+        negotiate(&request, unsupported_target),
+        Err(NegotiationError::AmdApuGpu(
+            crate::amd_apu_gpu_caprichio::AmdApuGpuDiagnostic::UnsupportedTarget
+        ))
+    );
+    let mut no_device = host();
+    no_device.amd_apu_gpu_host.hip_device = false;
+    assert_eq!(
+        negotiate(&request, no_device),
+        Err(NegotiationError::AmdApuGpu(
+            crate::amd_apu_gpu_caprichio::AmdApuGpuDiagnostic::MissingHipDevice
+        ))
+    );
+    let mut no_accel = request.clone();
+    no_accel.amd_apu_gpu.as_mut().unwrap().apu = "Rembrandt".into();
+    assert_eq!(
+        negotiate(&no_accel, host()),
+        Err(NegotiationError::AmdApuGpu(
+            crate::amd_apu_gpu_caprichio::AmdApuGpuDiagnostic::UnsupportedAccelerator
+        ))
+    );
+
+    let draft = Request {
+        capabilities: vec!["goya.hardware.gpu_compute.amd_apu_cpu.v1".into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&draft, host()),
+        Err(NegotiationError::UnknownCapability(
+            "goya.hardware.gpu_compute.amd_apu_cpu.v1".into()
+        ))
+    );
+}
+
+#[test]
+fn intel_gpu_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::intel_gpu_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.hardware.gpu_compute.intel_gpu.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"hardware.gpu_compute.intel_gpu"));
+    assert!(!supported_contracts().contains(&"goya.hardware.gpu_compute.intel_gpu.v2"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        intel_gpu: Some(intel_gpu_declaration()),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "intel-xe-checked-launch-plan"
+    );
+    assert_eq!(
+        negotiated[0].artifact.recipe_version(),
+        crate::intel_gpu_caprichio::RECIPE_VERSION
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("target=intel_level_zero\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("execution=none_attempted\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let missing = Request {
+        capabilities: vec![contract.into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&missing, host()),
+        Err(NegotiationError::MissingDeclaration {
+            capability: contract
+        })
+    );
+    let unexpected = Request {
+        intel_gpu: Some(intel_gpu_declaration()),
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&unexpected, host()),
+        Err(NegotiationError::UnexpectedDeclaration { kind: "intel_gpu" })
+    );
+
+    let mut unsupported_target = host();
+    unsupported_target.intel_gpu_target = IntelGpuTarget::CrossPlatform;
+    assert_eq!(
+        negotiate(&request, unsupported_target),
+        Err(NegotiationError::IntelGpu(
+            crate::intel_gpu_caprichio::IntelGpuDiagnostic::UnsupportedTarget
+        ))
+    );
+    let mut no_device = host();
+    no_device.intel_gpu_host.level_zero_device = false;
+    assert_eq!(
+        negotiate(&request, no_device),
+        Err(NegotiationError::IntelGpu(
+            crate::intel_gpu_caprichio::IntelGpuDiagnostic::MissingLevelZeroDevice
+        ))
+    );
+    let mut no_xmx = host();
+    no_xmx.intel_gpu_host.int8_model = false;
+    assert_eq!(
+        negotiate(&request, no_xmx),
+        Err(NegotiationError::IntelGpu(
+            crate::intel_gpu_caprichio::IntelGpuDiagnostic::MissingInt8Model
+        ))
+    );
+
+    let draft = Request {
+        capabilities: vec!["goya.hardware.gpu_compute.intel_xe.v1".into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&draft, host()),
+        Err(NegotiationError::UnknownCapability(
+            "goya.hardware.gpu_compute.intel_xe.v1".into()
+        ))
+    );
+}
+
+#[test]
 fn amd_threadripper_contract_registers_exactly_and_fails_closed() {
     let contract = crate::amd_threadripper_caprichio::CONTRACT;
     assert_eq!(contract, "goya.hardware.cpu_compute.amd_threadripper.v1");
@@ -2527,11 +2890,14 @@ fn mixed_request_is_sorted_and_artifacts_keep_contract_identity() {
         exynos_neural_accel: None,
         amd_desktop: None,
         amd_apu: None,
+        amd_gpu: None,
+        amd_apu_gpu: None,
         amd_threadripper: None,
         amd_epyc: None,
         intel_desktop: None,
         intel_mobile: None,
         intel_xeon: None,
+        intel_gpu: None,
         capabilities: vec![
             crate::storage::CONTRACT.into(),
             crate::memory_caprichio::CONTRACT.into(),
@@ -2560,6 +2926,7 @@ fn mixed_request_is_sorted_and_artifacts_keep_contract_identity() {
         compression: Some(compression()),
         batching: None,
         deadline: None,
+        direct_tuning: None,
         csv: None,
         priority: None,
         parallelism: None,
@@ -2569,6 +2936,8 @@ fn mixed_request_is_sorted_and_artifacts_keep_contract_identity() {
         touch_id: None,
         face_id: None,
         apple_pay: None,
+        apple_a_neural_accel: None,
+        apple_m_neural_accel: None,
         windows_hello: None,
         google_pay: None,
         samsung_pay: None,
@@ -2719,8 +3088,13 @@ fn supported_contracts_lists_only_exact_implemented_contracts_in_order() {
             "goya.hardware.cpu_compute.intel_desktop.v1",
             "goya.hardware.cpu_compute.intel_mobile.v1",
             "goya.hardware.cpu_compute.intel_xeon.v1",
+            "goya.hardware.gpu_compute.amd_apu.v1",
+            "goya.hardware.gpu_compute.amd_gpu.v1",
             "goya.hardware.gpu_compute.apple_silicon_metal.v1",
+            "goya.hardware.gpu_compute.intel_gpu.v1",
             "goya.hardware.gpu_compute.nvidia_cuda.v1",
+            "goya.hardware.neural_accel.apple_a.v1",
+            "goya.hardware.neural_accel.apple_m.v1",
             "goya.hardware.neural_accel.exynos.v1",
             "goya.hardware.neural_accel.kirin.v1",
             "goya.hardware.neural_accel.mediatek.v1",
@@ -2736,6 +3110,7 @@ fn supported_contracts_lists_only_exact_implemented_contracts_in_order() {
             "goya.identity.sso.microsoft.v1",
             "goya.identity.sso.x.v1",
             "goya.input.ascii_set_validation.process_local.v1",
+            "goya.media.tuning.peer_relay.v1",
             "goya.memory.buffers.process_local.v1",
             "goya.network.fetch.v1",
             "goya.network.http.browser_fetch_cors_limited.v1",
@@ -2750,6 +3125,224 @@ fn supported_contracts_lists_only_exact_implemented_contracts_in_order() {
             "{proposed} collides with an implemented recipe"
         );
     }
+}
+
+#[test]
+fn every_registered_contract_reaches_its_declaration_check() {
+    for &contract in supported_contracts() {
+        let request = Request {
+            capabilities: vec![contract.to_owned()],
+            ..Request::default()
+        };
+
+        assert_eq!(
+            negotiate(&request, host()),
+            Err(NegotiationError::MissingDeclaration {
+                capability: contract,
+            }),
+            "registered contract {contract} must be admitted by negotiation"
+        );
+    }
+}
+
+#[test]
+fn default_request_can_select_a_contract_and_fails_closed_without_its_declaration() {
+    let contract = crate::memory_caprichio::CONTRACT;
+    let mut request = Request::default();
+    request.capabilities.push(contract.to_owned());
+
+    assert_eq!(
+        negotiate(&request, host()),
+        Err(NegotiationError::MissingDeclaration {
+            capability: contract,
+        })
+    );
+}
+
+#[test]
+fn apple_a_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::apple_a_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.hardware.neural_accel.apple_a.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"hardware.neural_accel.apple_a"));
+    assert!(!supported_contracts().contains(&"goya.hardware.neural_accel.apple_a.v2"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        apple_a_neural_accel: Some(apple_a_declaration()),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "apple-a-ane-bounded-delegate-plan"
+    );
+    assert_eq!(
+        negotiated[0].artifact.recipe_version(),
+        crate::apple_a_caprichio::RECIPE_VERSION
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("target=apple_a\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("execution=none_attempted\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let missing = Request {
+        capabilities: vec![contract.into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&missing, host()),
+        Err(NegotiationError::MissingDeclaration {
+            capability: contract
+        })
+    );
+    let unexpected = Request {
+        apple_a_neural_accel: Some(apple_a_declaration()),
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&unexpected, host()),
+        Err(NegotiationError::UnexpectedDeclaration {
+            kind: "apple_a_neural_accel"
+        })
+    );
+
+    let mut unsupported_target = host();
+    unsupported_target.apple_a_accelerator_target = AppleAAcceleratorTarget::CrossPlatform;
+    assert_eq!(
+        negotiate(&request, unsupported_target),
+        Err(NegotiationError::AppleAAccelerator(
+            crate::apple_a_caprichio::AppleADiagnostic::UnsupportedTarget
+        ))
+    );
+    let mut no_engine = host();
+    no_engine.apple_a_accelerator_host.neural_engine = false;
+    assert_eq!(
+        negotiate(&request, no_engine),
+        Err(NegotiationError::AppleAAccelerator(
+            crate::apple_a_caprichio::AppleADiagnostic::MissingNeuralEngine
+        ))
+    );
+    let mut no_fp16 = host();
+    no_fp16.apple_a_accelerator_host.fp16_model = false;
+    assert_eq!(
+        negotiate(&request, no_fp16),
+        Err(NegotiationError::AppleAAccelerator(
+            crate::apple_a_caprichio::AppleADiagnostic::MissingFp16Model
+        ))
+    );
+
+    let draft = Request {
+        capabilities: vec!["goya.hardware.neural_accel.apple.v1".into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&draft, host()),
+        Err(NegotiationError::UnknownCapability(
+            "goya.hardware.neural_accel.apple.v1".into()
+        ))
+    );
+}
+
+#[test]
+fn apple_m_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::apple_m_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.hardware.neural_accel.apple_m.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"hardware.neural_accel.apple_m"));
+    assert!(!supported_contracts().contains(&"goya.hardware.neural_accel.apple_m.v2"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        apple_m_neural_accel: Some(apple_m_declaration()),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "apple-m-ane-bounded-delegate-plan"
+    );
+    assert_eq!(
+        negotiated[0].artifact.recipe_version(),
+        crate::apple_m_caprichio::RECIPE_VERSION
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("target=apple_m\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("execution=none_attempted\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let missing = Request {
+        capabilities: vec![contract.into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&missing, host()),
+        Err(NegotiationError::MissingDeclaration {
+            capability: contract
+        })
+    );
+    let unexpected = Request {
+        apple_m_neural_accel: Some(apple_m_declaration()),
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&unexpected, host()),
+        Err(NegotiationError::UnexpectedDeclaration {
+            kind: "apple_m_neural_accel"
+        })
+    );
+
+    let mut unsupported_target = host();
+    unsupported_target.apple_m_accelerator_target = AppleMAcceleratorTarget::CrossPlatform;
+    assert_eq!(
+        negotiate(&request, unsupported_target),
+        Err(NegotiationError::AppleMAccelerator(
+            crate::apple_m_caprichio::AppleMDiagnostic::UnsupportedTarget
+        ))
+    );
+    let mut no_engine = host();
+    no_engine.apple_m_accelerator_host.neural_engine = false;
+    assert_eq!(
+        negotiate(&request, no_engine),
+        Err(NegotiationError::AppleMAccelerator(
+            crate::apple_m_caprichio::AppleMDiagnostic::MissingNeuralEngine
+        ))
+    );
+    let mut no_fp16 = host();
+    no_fp16.apple_m_accelerator_host.fp16_model = false;
+    assert_eq!(
+        negotiate(&request, no_fp16),
+        Err(NegotiationError::AppleMAccelerator(
+            crate::apple_m_caprichio::AppleMDiagnostic::MissingFp16Model
+        ))
+    );
+
+    let draft = Request {
+        capabilities: vec!["goya.hardware.neural_accel.m_series.v1".into()],
+        ..Request::default()
+    };
+    assert_eq!(
+        negotiate(&draft, host()),
+        Err(NegotiationError::UnknownCapability(
+            "goya.hardware.neural_accel.m_series.v1".into()
+        ))
+    );
 }
 
 #[test]
@@ -3762,11 +4355,14 @@ fn benchmark_negotiation() {
         exynos_neural_accel: None,
         amd_desktop: None,
         amd_apu: None,
+        amd_gpu: None,
+        amd_apu_gpu: None,
         amd_threadripper: None,
         amd_epyc: None,
         intel_desktop: None,
         intel_mobile: None,
         intel_xeon: None,
+        intel_gpu: None,
         capabilities: vec![
             crate::CONTRACT.into(),
             crate::storage::CONTRACT.into(),
@@ -3797,6 +4393,7 @@ fn benchmark_negotiation() {
         compression: Some(compression()),
         batching: None,
         deadline: Some(deadline()),
+        direct_tuning: None,
         csv: None,
         priority: Some(priority()),
         parallelism: None,
@@ -3806,6 +4403,8 @@ fn benchmark_negotiation() {
         touch_id: None,
         face_id: None,
         apple_pay: None,
+        apple_a_neural_accel: None,
+        apple_m_neural_accel: None,
         windows_hello: None,
         google_pay: None,
         samsung_pay: None,
@@ -3832,6 +4431,58 @@ fn benchmark_negotiation() {
     eprintln!(
         "{iterations} mixed registry negotiations in {:?}",
         start.elapsed()
+    );
+}
+
+#[test]
+fn direct_tuning_contract_registers_exactly_and_fails_closed() {
+    let contract = crate::direct_tuning_caprichio::CONTRACT;
+    assert_eq!(contract, "goya.media.tuning.peer_relay.v1");
+    assert!(supported_contracts().contains(&contract));
+    assert!(!supported_contracts().contains(&"tv.tuning"));
+    assert!(!supported_contracts().contains(&"goya.media.tuning.v1"));
+
+    let request = Request {
+        capabilities: vec![contract.into()],
+        direct_tuning: Some(DirectTuningDeclaration {
+            channel: 7,
+            preview_only: true,
+        }),
+        ..Request::default()
+    };
+    let negotiated = negotiate(&request, host()).unwrap();
+    assert_eq!(negotiated.len(), 1);
+    assert_eq!(negotiated[0].id, contract);
+    assert_eq!(negotiated[0].artifact.contract(), contract);
+    assert_eq!(
+        negotiated[0].artifact.recipe(),
+        "process-local-direct-tuning-relay"
+    );
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("channel=7\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("mode=preview\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("path=reported_relay\n"));
+    assert!(negotiated[0]
+        .artifact
+        .canonical_ir()
+        .contains("direct_privileged_call=never\n"));
+    assert_eq!(negotiated, negotiate(&request, host()).unwrap());
+
+    let mut unreported = host();
+    unreported.direct_tuning_runtime.tuning_relay = false;
+    assert_eq!(
+        negotiate(&request, unreported),
+        Err(NegotiationError::DirectTuning(
+            crate::direct_tuning_caprichio::Diagnostic::MissingTuningRelay
+        ))
     );
 }
 

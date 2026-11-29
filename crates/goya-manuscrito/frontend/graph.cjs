@@ -130,6 +130,13 @@ for (const sf of sources) {
   sourceDigests.set(sourcePath, sourceDigest);
   const apiBindings = new Map();
   const createdRequireSymbols = new Set();
+  const isNodeGlobal = (symbol) => symbol?.declarations?.some((decl) =>
+    decl.getSourceFile().isDeclarationFile && /(^|[/\\])@types[/\\]node[/\\]/.test(decl.getSourceFile().fileName));
+  const isRequireBinding = (identifier) => {
+    if (!ts.isIdentifier(identifier)) return false;
+    const symbol = checker.getSymbolAtLocation(identifier);
+    return createdRequireSymbols.has(symbol) || (identifier.text === 'require' && isNodeGlobal(symbol));
+  };
   const bindImport = (identifier, specifier, imported) => {
     const symbol = checker.getSymbolAtLocation(identifier);
     if (symbol) apiBindings.set(symbol, { specifier, imported });
@@ -155,12 +162,7 @@ for (const sf of sources) {
       }
     }
   }
-  const bindRuntimeLoads = (node) => {
-    if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0]) &&
-        ((ts.isIdentifier(node.expression) && node.expression.text === 'require') || node.expression.kind === ts.SyntaxKind.ImportKeyword)) {
-      const declaration = ts.isVariableDeclaration(node.parent) && node.parent.initializer === node ? node.parent : null;
-      if (declaration) bindPattern(declaration.name, node.arguments[0].text);
-    }
+  const findCreatedRequireBindings = (node) => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) &&
         apiBindings.get(checker.getSymbolAtLocation(node.expression))?.specifier === 'node:module' &&
         apiBindings.get(checker.getSymbolAtLocation(node.expression))?.imported === 'createRequire' &&
@@ -168,11 +170,18 @@ for (const sf of sources) {
       const symbol = checker.getSymbolAtLocation(node.parent.name);
       if (symbol) createdRequireSymbols.add(symbol);
     }
+    ts.forEachChild(node, findCreatedRequireBindings);
+  };
+  findCreatedRequireBindings(sf);
+  const bindRuntimeLoads = (node) => {
+    if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0]) &&
+        (isRequireBinding(node.expression) || node.expression.kind === ts.SyntaxKind.ImportKeyword)) {
+      const declaration = ts.isVariableDeclaration(node.parent) && node.parent.initializer === node ? node.parent : null;
+      if (declaration) bindPattern(declaration.name, node.arguments[0].text);
+    }
     ts.forEachChild(node, bindRuntimeLoads);
   };
   bindRuntimeLoads(sf);
-  const isNodeGlobal = (symbol) => symbol?.declarations?.some((decl) =>
-    decl.getSourceFile().isDeclarationFile && /(^|[/\\])@types[/\\]node[/\\]/.test(decl.getSourceFile().fileName));
   const effectForInvocation = (node) => {
     let binding = null;
     let operation = null;
@@ -196,7 +205,11 @@ for (const sf of sources) {
       terminal: new Set(['createInterface','emitKeypressEvents']),
       workers: new Set(['Worker','MessageChannel','MessagePort']),
     };
-    const recognized = capability && allowed[capability]?.has(operation);
+    const moduleName = binding.specifier.replace(/^node:/, '');
+    let recognized = capability && allowed[capability]?.has(operation);
+    if (moduleName === 'fs/promises') recognized = ['readFile','writeFile','readdir','stat','lstat','open','rename','unlink','mkdir','rm','access','copyFile'].includes(operation);
+    if (moduleName === 'fs') recognized = ['readFile','readFileSync','writeFile','writeFileSync','readdir','readdirSync','stat','lstat','open','rename','unlink','mkdir','rm','access','watch','copyFile','createReadStream','createWriteStream'].includes(operation);
+    if (moduleName === 'stream/promises') recognized = ['pipeline','finished'].includes(operation);
     return {
       effect: recognized ? `${capability}.${operation}` : 'unclassified',
       capability: recognized ? capability : null, module: binding.specifier, operation,
@@ -235,7 +248,7 @@ for (const sf of sources) {
   }
   const emitMir = (node, parent, functionName) => {
     let kind = null;
-    if (ts.isFunctionLike(node)) kind = 'function';
+    if (ts.isFunctionLike(node) && node.body) kind = 'function';
     else if (ts.isIfStatement(node) || ts.isConditionalExpression(node) || ts.isSwitchStatement(node)) kind = 'branch';
     else if (ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node) || ts.isWhileStatement(node) || ts.isDoStatement(node)) kind = 'iteration';
     else if (ts.isAwaitExpression(node)) kind = 'suspension';

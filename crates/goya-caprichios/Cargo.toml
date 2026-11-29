@@ -3,4 +3,6 @@ name = "goya-caprichios"
 version = "0.0.1"
 edition = "2021"
 license = "MIT OR Apache-2.0"
+description = "Typed capability catalogs, negotiation, construction plans, and focused local runtimes"
+readme = "README.md"
 

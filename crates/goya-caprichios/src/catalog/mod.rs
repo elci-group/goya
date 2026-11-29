@@ -1,8 +1,11 @@
 //! Draft capability definitions. Entries describe design intent only: they are
 //! not recipes, executable implementations, or conformance attestations.
+use crate::support_maturity::CapabilityMaturity;
+
 mod compute;
 mod data;
 mod device;
+pub mod provenance;
 
 /// Version shared by these initial independently identified draft definitions.
 pub const DEFINITION_VERSION: &str = "0.0.1";
@@ -17,6 +20,12 @@ pub struct Definition {
 }
 
 impl Definition {
+    /// Evidence maturity of this catalog entry. Current catalog definitions
+    /// are all proposals, so none is an implementation or support claim.
+    pub const fn maturity(&self) -> CapabilityMaturity {
+        CapabilityMaturity::Draft
+    }
+
     /// Draft definition version, not an implementation or ABI version.
     pub const fn version(&self) -> &'static str {
         DEFINITION_VERSION
@@ -53,6 +62,7 @@ mod tests {
         for definition in all {
             assert!(ids.insert(definition.id), "duplicate {}", definition.id);
             assert_eq!(definition.version(), "0.0.1");
+            assert_eq!(definition.maturity(), CapabilityMaturity::Draft);
             assert!(definition.id.split('.').count() >= 2);
             assert!(definition.id.split('.').all(|part| !part.is_empty()
                 && part

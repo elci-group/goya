@@ -547,3 +547,36 @@ adopted this profile. It is not a phrasing selector and does not satisfy
 GSSH/5.
 
 Rules: [Static phrasing](GSSH-2.md#gssh5--static-phrasing).
+
+## D18 — Capability-backed exception resolution (GSSH/6)
+
+**Decision** (candidate, 28 November 2026; authored by the caprichio
+swarm for owner approval). Close the D10 evidence gap with the
+capability registry: an `@platform` exception option may name a
+registered capability contract (`goya.<…>.v1`), and the compiler resolves
+the rule by negotiating the named contract against its host profile
+through the `goya-caprichios` resolver instead of from compiler
+self-knowledge. Rules, refusal codes (`GY-E1023`–`GY-E1025`) and the
+family→platform eligibility table are in
+[GSSH/6](GSSH-6.md). Admission is unchanged: every GSSH/4 scene is a
+valid GSSH/6 scene, options that name no registered contract keep their
+D10 meaning, and `cede` is never contract-resolved. The resolution
+artifact is evidence of *negotiability* — it never claims that silicon
+executed work — and is byte-deterministic for identical (rules, host
+profile) at the same crate revision. GSSH/6 admission in
+`goya-lang` remains compiler-side follow-up; the resolver operates on rules GSSH/4 admission
+already produces.
+
+## D19 — Resolver obligations for caprichio families
+
+**Decision** (candidate, 28 November 2026). A caprichio family may serve
+GSSH/6 resolution only while it satisfies the compliance bar, verified
+continuously by the crate's conformance oracle: (1) registered, unique
+contract ID; (2) fail-closed negotiation whose default host state
+negotiates nothing; (3) deterministic negotiation — identical request and
+host profile produce identical artifact bytes; (4) uniform recipe
+versioning pinned by oracle; (5) dated per-fact provenance tables for
+catalog-backed families, checked by test; (6) recorded negotiation
+benchmarks in BENCHMARKS.md. A family that loses a property is
+resolution-ineligible until it recovers; the oracle, not a document,
+decides.

@@ -19,7 +19,7 @@ const WATCH_POLL: Duration = Duration::from_millis(50);
 
 use goya_lang::InteractionValue;
 use goya_resolver::{
-    Event, PerformanceProfile, Resolver, ResourcePolicy, SemanticContract, Target,
+    EsceneConfig, Event, PerformanceProfile, Resolver, ResourcePolicy, SemanticContract, Target,
 };
 
 fn main() -> ExitCode {
@@ -67,6 +67,10 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
     let mut watch = false;
     let mut trace = false;
     let mut validate_only = false;
+    let mut no_escene = false;
+    // ESC-INV-003: artefact generation is on by default, persisted under
+    // <out>/escene/. `--no-escene` disables it entirely.
+    let mut escene_out = Some(PathBuf::from("dist"));
     let mut ops = Vec::new();
     let mut index = 0;
     while index < args.len() {
@@ -77,6 +81,15 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
             "--watch" => watch = true,
             "--trace" => trace = true,
             "--inspect" => {}
+            "--no-escene" => {
+                no_escene = true;
+                escene_out = None;
+            }
+            "--escene-out" => {
+                index += 1;
+                let value = required(&args, index, "--escene-out needs a directory")?;
+                escene_out = Some(PathBuf::from(value));
+            }
             "--viewport" => {
                 index += 1;
                 viewport = Some(parse_viewport(required(
@@ -207,6 +220,13 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         ..ResourcePolicy::default()
     };
     let mut builder = Resolver::builder().resource_policy(policy);
+    let mut escene_config = if no_escene {
+        EsceneConfig::disabled()
+    } else {
+        EsceneConfig::default()
+    };
+    escene_config.out_dir = if no_escene { None } else { escene_out.clone() };
+    builder = builder.escene_config(escene_config);
     if let Some((width, height)) = viewport {
         builder = builder.viewport(width, height);
     }
@@ -444,6 +464,17 @@ fn run(args: Vec<String>) -> Result<ExitCode, String> {
         eprintln!("{error}");
         return Ok(ExitCode::from(1));
     }
+    // ESC-INV-012: escene generation failure never invalidates a
+    // successful run; it is a warning.
+    if let Some(report) = instance.escene_report() {
+        if let Some(error) = &report.generation_error {
+            eprintln!("warning: escene generation failed (run unaffected): {error}");
+        } else if let Some(path) = &report.path {
+            println!("escene: {}", path.display());
+        } else {
+            println!("escene: generated in memory (no output directory)");
+        }
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -617,6 +648,8 @@ Options:
   --resume              Resume a suspended instance
   --watch               Poll the file and reload when its bytes change. Does not exit
   --trace               Print sites evaluated and layout generations. Not a timer
+  --escene-out <dir>    Write .escene under <dir>/escene/ on termination (default dist)
+  --no-escene           Disable .escene artefact generation
   --benchmark           Not implemented",
         goya_resolver::CONTRACT
     );

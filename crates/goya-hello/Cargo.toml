@@ -26,3 +26,6 @@ goya-spatial-audio.workspace = true
 goya-audio-dsp.workspace = true
 goya-audio-linux.workspace = true
 goya-ddh.workspace = true
+vvf-core = { path = "../../../vvf/crates/vvf-core" }
+vvf-container = { path = "../../../vvf/crates/vvf-container" }
+vvf-decoder = { path = "../../../vvf/crates/vvf-decoder" }

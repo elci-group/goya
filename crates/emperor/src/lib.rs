@@ -8,6 +8,7 @@
 
 pub mod cli;
 pub mod elf;
+pub mod escene;
 pub mod lower;
 pub mod orchestrate;
 pub mod stage;

@@ -20,6 +20,7 @@ mod admission;
 mod caret;
 mod dependencies;
 mod diagnostics;
+mod escene;
 mod execution;
 mod lifecycle;
 mod platform;
@@ -30,6 +31,7 @@ mod representation;
 
 pub use admission::SemanticContract;
 pub use caret::{CaretMotion, CaretPlace, Edit};
+pub use escene::{EsceneConfig, EsceneReport};
 use diagnostics::located;
 pub use diagnostics::Diagnostic;
 pub use lifecycle::Phase;
@@ -145,6 +147,7 @@ struct ApplicationInner {
     displays: dependencies::DisplayIndex,
     prepared: execution::Prepared,
     target: Option<Target>,
+    escene: escene::EsceneSession,
 }
 
 /// A resolved scene. Cloning shares the resolved representation.
@@ -167,6 +170,7 @@ pub struct Instance {
     layout_generations: u64,
     focused: Option<FocusedInput>,
     offsets: ScrollOffsets,
+    escene: escene::EsceneSession,
 }
 
 /// Builds a resolver that does not draw and does not grant host effects.
@@ -175,6 +179,7 @@ pub struct ResolverBuilder {
     contract: Option<SemanticContract>,
     policy: ResourcePolicy,
     target: Option<Target>,
+    escene: EsceneConfig,
 }
 
 /// Headless resolver. Presentation, Caprichio selection, and D2 effects are
@@ -184,6 +189,7 @@ pub struct Resolver {
     contract: Option<SemanticContract>,
     policy: ResourcePolicy,
     target: Option<Target>,
+    escene: EsceneConfig,
 }
 
 impl ResolverBuilder {
@@ -210,6 +216,14 @@ impl ResolverBuilder {
         self
     }
 
+    /// Configure `.escene` artefact generation (GOYA-ESCENE-001 §6.3).
+    /// Enabled by default with a 1 MiB buffer; set `out_dir` to persist the
+    /// finalised artefact under `<out>/escene/`.
+    pub fn escene_config(mut self, config: EsceneConfig) -> Self {
+        self.escene = config;
+        self
+    }
+
     pub fn build(self) -> Result<Resolver, Diagnostic> {
         let (width, height) = self.viewport;
         if !width.is_finite()
@@ -229,6 +243,7 @@ impl ResolverBuilder {
             contract: self.contract,
             policy: self.policy,
             target: self.target,
+            escene: self.escene,
         })
     }
 }
@@ -240,6 +255,7 @@ impl Resolver {
             contract: None,
             policy: ResourcePolicy::default(),
             target: None,
+            escene: EsceneConfig::default(),
         }
     }
 
@@ -272,6 +288,9 @@ impl Resolver {
         let mut intern = representation::Interner::default();
         let components = representation::index_components(&admitted.scene.root, &mut intern);
         let displays = dependencies::display_index(&admitted.scene.root);
+        // §6.3: the escene collector is initialised on load, bound to the
+        // exact admitted source bytes.
+        let escene_session = escene::EsceneSession::new(&self.escene, source, &admitted.scene);
         Ok(Application {
             inner: Arc::new(ApplicationInner {
                 contract: admitted.contract,
@@ -283,6 +302,7 @@ impl Resolver {
                 displays,
                 prepared,
                 target: self.target,
+                escene: escene_session,
             }),
         })
     }
@@ -325,6 +345,7 @@ impl Resolver {
             focused: None,
             offsets: ScrollOffsets::default(),
             app: application.clone(),
+            escene: application.inner.escene.clone(),
         })
     }
 }
@@ -525,6 +546,20 @@ impl Instance {
     /// A miss leaves the revision unchanged.
     /// Focusing an input records it for [`Self::enter`] and does not edit the field.
     pub fn point(&mut self, x_mp: i64, y_mp: i64) -> Result<PointOutcome, Diagnostic> {
+        match self.point_inner(x_mp, y_mp) {
+            Ok(outcome) => {
+                self.escene.record_invocation(self.escene.fallback_span());
+                Ok(outcome)
+            }
+            Err(diagnostic) => {
+                let span = self.escene.fallback_span();
+                self.escene.record_failure(span, &diagnostic.code);
+                Err(diagnostic)
+            }
+        }
+    }
+
+    fn point_inner(&mut self, x_mp: i64, y_mp: i64) -> Result<PointOutcome, Diagnostic> {
         self.require(&[Phase::Running], "point")?;
         let offsets = self.offsets.clone();
         let hit = {
@@ -627,6 +662,26 @@ impl Instance {
         dx_mp: i64,
         dy_mp: i64,
     ) -> Result<ScrollOutcome, Diagnostic> {
+        match self.scroll_inner(x_mp, y_mp, dx_mp, dy_mp) {
+            Ok(outcome) => {
+                self.escene.record_invocation(self.escene.fallback_span());
+                Ok(outcome)
+            }
+            Err(diagnostic) => {
+                let span = self.escene.fallback_span();
+                self.escene.record_failure(span, &diagnostic.code);
+                Err(diagnostic)
+            }
+        }
+    }
+
+    fn scroll_inner(
+        &mut self,
+        x_mp: i64,
+        y_mp: i64,
+        dx_mp: i64,
+        dy_mp: i64,
+    ) -> Result<ScrollOutcome, Diagnostic> {
         self.require(&[Phase::Running], "scroll")?;
         let frame = self.frame().clone();
         let Some(name) = frame.scroll_target_at(&self.offsets, x_mp, y_mp) else {
@@ -653,6 +708,23 @@ impl Instance {
     }
 
     pub fn activate(&mut self, action: &str) -> Result<DispatchOutcome, Diagnostic> {
+        match self.activate_inner(action) {
+            Ok(outcome) => {
+                // §11.3: one genuinely executed invocation, aggregated by span.
+                let span = self.escene.action_span(action);
+                self.escene.record_invocation(span);
+                Ok(outcome)
+            }
+            Err(diagnostic) => {
+                let span = self.escene.action_span(action);
+                self.escene
+                    .record_failure(span, &diagnostic.code);
+                Err(diagnostic)
+            }
+        }
+    }
+
+    fn activate_inner(&mut self, action: &str) -> Result<DispatchOutcome, Diagnostic> {
         self.require(&[Phase::Running], "dispatch")?;
         if self.dispatches >= self.policy.max_dispatches {
             return self.exhaust();
@@ -696,10 +768,26 @@ impl Instance {
         match self.phase {
             Phase::Initialising | Phase::Running | Phase::Suspended | Phase::Failed => {
                 self.phase = Phase::Terminated;
+                // §6.3: finalise the escene lifecycle on termination. The
+                // artefact describes only what this instance genuinely did;
+                // a generation failure is disclosed and never fatal
+                // (ESC-INV-009, ESC-INV-012).
+                self.escene.finalise();
                 Ok(())
             }
             Phase::Terminated => Err(self.phase_error("terminate")),
         }
+    }
+
+    /// Whether `.escene` evidence collection is enabled for this instance.
+    pub fn escene_enabled(&self) -> bool {
+        self.escene.enabled()
+    }
+
+    /// The finalised `.escene` report, present after `terminate` on an
+    /// enabled instance.
+    pub fn escene_report(&self) -> Option<EsceneReport> {
+        self.escene.report()
     }
 
     /// Replace the admitted scene. A failure leaves this instance unchanged.
@@ -779,6 +867,10 @@ impl Instance {
                 displays,
                 prepared,
                 target,
+                // A reload replaces the resolved representation but stays in
+                // the same instance lifetime; the collector session (and its
+                // aggregation window) carries over.
+                escene: self.app.inner.escene.clone(),
             }),
         };
         self.owner = owner;

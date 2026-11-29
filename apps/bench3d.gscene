@@ -1,0 +1,273 @@
+// ============================================================
+// bench3d.gscene — GOYA 3D RENDERING BENCHMARK (webOS TV)
+//
+// Pure .gscene, compiled by Arachnid. Three Rugid 3D models —
+// a cube, a torus and an F1 car — are compiled ahead of time
+// through the AVR/GVI-R pipeline (ADR-AVR-001): every observation
+// of the orbital ring is rendered by Rugid's real 3D renderer
+// (perspective projection, back-face culling, lighting) at build
+// time and derived into the webOS turntable representation the
+// compositor cycles. The GRID page is the 2D stress tier, and the
+// HUD drives everything with D1 interactions.
+//
+//   arachnid build bench3d.gscene --id com.goya.bench3d ...
+// ============================================================
+
+@ontology bench3d {
+
+    @persistence { cache_targets: null; }
+
+    @state { level: int = 2 session; page: int = 0 session; }
+
+    @cell root { id: "stage.root"; fill: #0b1016;
+
+        // ---- PAGE A: ORBIT — three live 3D turntables ------------
+        @cell orbit { id: "page.orbit"; position_p: (0, 0, 0); extent_p: (1, 1, 0); present-when: state.page is 0;
+
+            @cell model_cube { id: "sp.cube"; position_p: (0.05, 0.235, 0); extent_p: (0.185, 0.32, 0);
+                @spatial.model {
+                    source: "rugid:cube";
+                    observation { domain: orbital; interaction: orbit; zoom: disabled; }
+                    rendering { strategy: anticipatory; fidelity: standard; }
+                    turntable-s: 14;
+                }
+            }
+
+            @cell model_torus { id: "sp.torus"; position_p: (0.27, 0.21, 0); extent_p: (0.245, 0.42, 0);
+                @spatial.model {
+                    source: "rugid:octahedron";
+                    observation { domain: orbital; interaction: orbit; zoom: disabled; }
+                    rendering { strategy: anticipatory; fidelity: standard; }
+                    turntable-s: 9;
+                }
+            }
+
+            @cell model_car { id: "sp.car"; position_p: (0.565, 0.27, 0); extent_p: (0.29, 0.33, 0);
+                @spatial.model {
+                    source: "rugid:f1_car";
+                    observation { domain: orbital; interaction: orbit; zoom: disabled; }
+                    rendering { strategy: anticipatory; fidelity: low; }
+                    turntable-s: 8;
+                }
+            }
+
+            // Breathing beacon — pure colour animation under the models.
+            @cell beacon { id: "fx.beacon"; position_p: (0.42, 0.72, 0); extent_p: (0.16, 0.12, 0);
+                fill: #dfe9f2; fill-to: #9cc4e8; fill-period-s: 6;
+                appear-s: 0.6; appear-from-p: (0, 0.03, 0); }
+        }
+
+        // ---- PAGE B: GRID — 2D stress tiles scale with DEPTH -----
+        @cell grid { id: "page.grid"; position_p: (0, 0, 0); extent_p: (1, 1, 0); present-when: state.page is 1;
+
+            @cell caption { id: "grid.caption"; position_p: (0.20, 0.115, 0); extent_p: (0.60, 0.05, 0);
+                fill: #e8eef4; text: "Each tier adds 24 breathing tiles: the load scales with the DEPTH level."; text-size-p: 0.42; text-anchor: middle; wrap: 24; appear-s: 0.3; appear-from-p: (0, 0.015, 0); }
+
+            @cell tier0 { id: "grid.tier0"; position_p: (0.03, 0.20, 0); extent_p: (0.94, 0.10, 0);
+                present-when: state.level at-least 0; appear-s: 0.3; appear-from-p: (0, 0.015, 0);
+                @cell t0_0 { id: "grid.t0.p0"; position_p: (0.0000, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t0_1 { id: "grid.t0.p1"; position_p: (0.0834, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_2 { id: "grid.t0.p2"; position_p: (0.1668, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t0_3 { id: "grid.t0.p3"; position_p: (0.2502, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t0_4 { id: "grid.t0.p4"; position_p: (0.3336, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t0_5 { id: "grid.t0.p5"; position_p: (0.4170, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t0_6 { id: "grid.t0.p6"; position_p: (0.5004, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_7 { id: "grid.t0.p7"; position_p: (0.5838, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t0_8 { id: "grid.t0.p8"; position_p: (0.6672, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_9 { id: "grid.t0.p9"; position_p: (0.7506, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t0_10 { id: "grid.t0.p10"; position_p: (0.8340, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_11 { id: "grid.t0.p11"; position_p: (0.9174, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+                @cell t0_12 { id: "grid.t0.p12"; position_p: (0.0000, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t0_13 { id: "grid.t0.p13"; position_p: (0.0834, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t0_14 { id: "grid.t0.p14"; position_p: (0.1668, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 7; }
+                @cell t0_15 { id: "grid.t0.p15"; position_p: (0.2502, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t0_16 { id: "grid.t0.p16"; position_p: (0.3336, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_17 { id: "grid.t0.p17"; position_p: (0.4170, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t0_18 { id: "grid.t0.p18"; position_p: (0.5004, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t0_19 { id: "grid.t0.p19"; position_p: (0.5838, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_20 { id: "grid.t0.p20"; position_p: (0.6672, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t0_21 { id: "grid.t0.p21"; position_p: (0.7506, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t0_22 { id: "grid.t0.p22"; position_p: (0.8340, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t0_23 { id: "grid.t0.p23"; position_p: (0.9174, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+            }
+
+            @cell tier1 { id: "grid.tier1"; position_p: (0.03, 0.31, 0); extent_p: (0.94, 0.10, 0);
+                present-when: state.level at-least 1; appear-s: 0.4; appear-from-p: (0, 0.015, 0);
+                @cell t1_0 { id: "grid.t1.p0"; position_p: (0.0000, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_1 { id: "grid.t1.p1"; position_p: (0.0834, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t1_2 { id: "grid.t1.p2"; position_p: (0.1668, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t1_3 { id: "grid.t1.p3"; position_p: (0.2502, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_4 { id: "grid.t1.p4"; position_p: (0.3336, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t1_5 { id: "grid.t1.p5"; position_p: (0.4170, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t1_6 { id: "grid.t1.p6"; position_p: (0.5004, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_7 { id: "grid.t1.p7"; position_p: (0.5838, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t1_8 { id: "grid.t1.p8"; position_p: (0.6672, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+                @cell t1_9 { id: "grid.t1.p9"; position_p: (0.7506, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_10 { id: "grid.t1.p10"; position_p: (0.8340, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t1_11 { id: "grid.t1.p11"; position_p: (0.9174, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_12 { id: "grid.t1.p12"; position_p: (0.0000, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t1_13 { id: "grid.t1.p13"; position_p: (0.0834, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_14 { id: "grid.t1.p14"; position_p: (0.1668, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 7; }
+                @cell t1_15 { id: "grid.t1.p15"; position_p: (0.2502, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t1_16 { id: "grid.t1.p16"; position_p: (0.3336, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_17 { id: "grid.t1.p17"; position_p: (0.4170, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t1_18 { id: "grid.t1.p18"; position_p: (0.5004, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t1_19 { id: "grid.t1.p19"; position_p: (0.5838, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_20 { id: "grid.t1.p20"; position_p: (0.6672, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t1_21 { id: "grid.t1.p21"; position_p: (0.7506, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t1_22 { id: "grid.t1.p22"; position_p: (0.8340, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t1_23 { id: "grid.t1.p23"; position_p: (0.9174, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+            }
+
+            @cell tier2 { id: "grid.tier2"; position_p: (0.03, 0.42, 0); extent_p: (0.94, 0.10, 0);
+                present-when: state.level at-least 2; appear-s: 0.5; appear-from-p: (0, 0.015, 0);
+                @cell t2_0 { id: "grid.t2.p0"; position_p: (0.0000, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_1 { id: "grid.t2.p1"; position_p: (0.0834, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t2_2 { id: "grid.t2.p2"; position_p: (0.1668, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t2_3 { id: "grid.t2.p3"; position_p: (0.2502, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_4 { id: "grid.t2.p4"; position_p: (0.3336, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t2_5 { id: "grid.t2.p5"; position_p: (0.4170, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_6 { id: "grid.t2.p6"; position_p: (0.5004, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t2_7 { id: "grid.t2.p7"; position_p: (0.5838, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t2_8 { id: "grid.t2.p8"; position_p: (0.6672, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_9 { id: "grid.t2.p9"; position_p: (0.7506, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t2_10 { id: "grid.t2.p10"; position_p: (0.8340, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+                @cell t2_11 { id: "grid.t2.p11"; position_p: (0.9174, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_12 { id: "grid.t2.p12"; position_p: (0.0000, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t2_13 { id: "grid.t2.p13"; position_p: (0.0834, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_14 { id: "grid.t2.p14"; position_p: (0.1668, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 7; }
+                @cell t2_15 { id: "grid.t2.p15"; position_p: (0.2502, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t2_16 { id: "grid.t2.p16"; position_p: (0.3336, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_17 { id: "grid.t2.p17"; position_p: (0.4170, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t2_18 { id: "grid.t2.p18"; position_p: (0.5004, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t2_19 { id: "grid.t2.p19"; position_p: (0.5838, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t2_20 { id: "grid.t2.p20"; position_p: (0.6672, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t2_21 { id: "grid.t2.p21"; position_p: (0.7506, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t2_22 { id: "grid.t2.p22"; position_p: (0.8340, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t2_23 { id: "grid.t2.p23"; position_p: (0.9174, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+            }
+
+            @cell tier3 { id: "grid.tier3"; position_p: (0.03, 0.53, 0); extent_p: (0.94, 0.10, 0);
+                present-when: state.level at-least 3; appear-s: 0.6; appear-from-p: (0, 0.015, 0);
+                @cell t3_0 { id: "grid.t3.p0"; position_p: (0.0000, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t3_1 { id: "grid.t3.p1"; position_p: (0.0834, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t3_2 { id: "grid.t3.p2"; position_p: (0.1668, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_3 { id: "grid.t3.p3"; position_p: (0.2502, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_4 { id: "grid.t3.p4"; position_p: (0.3336, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t3_5 { id: "grid.t3.p5"; position_p: (0.4170, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_6 { id: "grid.t3.p6"; position_p: (0.5004, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_7 { id: "grid.t3.p7"; position_p: (0.5838, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+                @cell t3_8 { id: "grid.t3.p8"; position_p: (0.6672, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t3_9 { id: "grid.t3.p9"; position_p: (0.7506, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_10 { id: "grid.t3.p10"; position_p: (0.8340, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_11 { id: "grid.t3.p11"; position_p: (0.9174, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 7; }
+                @cell t3_12 { id: "grid.t3.p12"; position_p: (0.0000, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_13 { id: "grid.t3.p13"; position_p: (0.0834, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_14 { id: "grid.t3.p14"; position_p: (0.1668, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_15 { id: "grid.t3.p15"; position_p: (0.2502, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t3_16 { id: "grid.t3.p16"; position_p: (0.3336, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_17 { id: "grid.t3.p17"; position_p: (0.4170, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t3_18 { id: "grid.t3.p18"; position_p: (0.5004, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_19 { id: "grid.t3.p19"; position_p: (0.5838, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t3_20 { id: "grid.t3.p20"; position_p: (0.6672, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_21 { id: "grid.t3.p21"; position_p: (0.7506, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t3_22 { id: "grid.t3.p22"; position_p: (0.8340, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t3_23 { id: "grid.t3.p23"; position_p: (0.9174, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+            }
+
+            @cell tier4 { id: "grid.tier4"; position_p: (0.03, 0.64, 0); extent_p: (0.94, 0.10, 0);
+                present-when: state.level at-least 4; appear-s: 0.7; appear-from-p: (0, 0.015, 0);
+                @cell t4_0 { id: "grid.t4.p0"; position_p: (0.0000, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_1 { id: "grid.t4.p1"; position_p: (0.0834, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t4_2 { id: "grid.t4.p2"; position_p: (0.1668, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t4_3 { id: "grid.t4.p3"; position_p: (0.2502, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t4_4 { id: "grid.t4.p4"; position_p: (0.3336, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t4_5 { id: "grid.t4.p5"; position_p: (0.4170, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t4_6 { id: "grid.t4.p6"; position_p: (0.5004, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_7 { id: "grid.t4.p7"; position_p: (0.5838, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t4_8 { id: "grid.t4.p8"; position_p: (0.6672, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_9 { id: "grid.t4.p9"; position_p: (0.7506, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+                @cell t4_10 { id: "grid.t4.p10"; position_p: (0.8340, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t4_11 { id: "grid.t4.p11"; position_p: (0.9174, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_12 { id: "grid.t4.p12"; position_p: (0.0000, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t4_13 { id: "grid.t4.p13"; position_p: (0.0834, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 7; }
+                @cell t4_14 { id: "grid.t4.p14"; position_p: (0.1668, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_15 { id: "grid.t4.p15"; position_p: (0.2502, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t4_16 { id: "grid.t4.p16"; position_p: (0.3336, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_17 { id: "grid.t4.p17"; position_p: (0.4170, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t4_18 { id: "grid.t4.p18"; position_p: (0.5004, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t4_19 { id: "grid.t4.p19"; position_p: (0.5838, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_20 { id: "grid.t4.p20"; position_p: (0.6672, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t4_21 { id: "grid.t4.p21"; position_p: (0.7506, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t4_22 { id: "grid.t4.p22"; position_p: (0.8340, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t4_23 { id: "grid.t4.p23"; position_p: (0.9174, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+            }
+
+            @cell tier5 { id: "grid.tier5"; position_p: (0.03, 0.75, 0); extent_p: (0.94, 0.10, 0);
+                present-when: state.level at-least 5; appear-s: 0.8; appear-from-p: (0, 0.015, 0);
+                @cell t5_0 { id: "grid.t5.p0"; position_p: (0.0000, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_1 { id: "grid.t5.p1"; position_p: (0.0834, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_2 { id: "grid.t5.p2"; position_p: (0.1668, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t5_3 { id: "grid.t5.p3"; position_p: (0.2502, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_4 { id: "grid.t5.p4"; position_p: (0.3336, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_5 { id: "grid.t5.p5"; position_p: (0.4170, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t5_6 { id: "grid.t5.p6"; position_p: (0.5004, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t5_7 { id: "grid.t5.p7"; position_p: (0.5838, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_8 { id: "grid.t5.p8"; position_p: (0.6672, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_9 { id: "grid.t5.p9"; position_p: (0.7506, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_10 { id: "grid.t5.p10"; position_p: (0.8340, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+                @cell t5_11 { id: "grid.t5.p11"; position_p: (0.9174, 0.0, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_12 { id: "grid.t5.p12"; position_p: (0.0000, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t5_13 { id: "grid.t5.p13"; position_p: (0.0834, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_14 { id: "grid.t5.p14"; position_p: (0.1668, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 7; }
+                @cell t5_15 { id: "grid.t5.p15"; position_p: (0.2502, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_16 { id: "grid.t5.p16"; position_p: (0.3336, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_17 { id: "grid.t5.p17"; position_p: (0.4170, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_18 { id: "grid.t5.p18"; position_p: (0.5004, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 4; }
+                @cell t5_19 { id: "grid.t5.p19"; position_p: (0.5838, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; stroke: #9fb4c4; stroke-width-p: 0.12; }
+                @cell t5_20 { id: "grid.t5.p20"; position_p: (0.6672, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 5; }
+                @cell t5_21 { id: "grid.t5.p21"; position_p: (0.7506, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #2e4150; }
+                @cell t5_22 { id: "grid.t5.p22"; position_p: (0.8340, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #22303c; }
+                @cell t5_23 { id: "grid.t5.p23"; position_p: (0.9174, 0.52, 0); extent_p: (0.076, 0.46, 0); fill: #d7e3ee; fill-to: #9cc4e8; fill-period-s: 6; }
+            }
+        }
+
+        // ---- HUD — static, drawn last, always present ------------
+        @cell topbar { id: "hud.topbar"; position_p: (0.03, 0.02, 0); extent_p: (0.94, 0.085, 0);
+            fill: #e8eef4;
+            text: "GOYA 3D RENDERING BENCHMARK";
+            text-size-p: 0.55; text-anchor: middle; }
+
+        @cell lbl_depth { id: "hud.lbl.depth"; position_p: (0.03, 0.115, 0); extent_p: (0.09, 0.05, 0);
+            fill: #e8eef4; text: "DEPTH"; text-size-p: 0.40; text-anchor: middle; }
+        @cell val_depth { id: "hud.val.depth"; position_p: (0.125, 0.115, 0); extent_p: (0.07, 0.05, 0);
+            fill: #cfe0ee; text-from: state.level; text-size-p: 0.40; text-anchor: middle; }
+        @cell lbl_view { id: "hud.lbl.view"; position_p: (0.21, 0.115, 0); extent_p: (0.09, 0.05, 0);
+            fill: #e8eef4; text: "VIEW"; text-size-p: 0.40; text-anchor: middle; }
+        @cell val_view { id: "hud.val.view"; position_p: (0.305, 0.115, 0); extent_p: (0.07, 0.05, 0);
+            fill: #cfe0ee; text-from: state.page; text-size-p: 0.40; text-anchor: middle; }
+
+        @button btn_orbit { id: "btn.orbit"; position_p: (0.03, 0.895, 0); extent_p: (0.168, 0.075, 0);
+            text: "1 ORBIT"; text-size-p: 0.34; fill: #d9e2ec; text-anchor: middle; remote-digit: 1; }
+        @button btn_grid { id: "btn.grid"; position_p: (0.223, 0.895, 0); extent_p: (0.168, 0.075, 0);
+            text: "2 GRID"; text-size-p: 0.34; fill: #d9e2ec; text-anchor: middle; remote-digit: 2; }
+        @button btn_plus { id: "btn.plus"; position_p: (0.416, 0.895, 0); extent_p: (0.168, 0.075, 0);
+            text: "3 DEPTH+"; text-size-p: 0.34; fill: #cfe6d8; text-anchor: middle; remote-digit: 3; }
+        @button btn_minus { id: "btn.minus"; position_p: (0.609, 0.895, 0); extent_p: (0.168, 0.075, 0);
+            text: "4 DEPTH-"; text-size-p: 0.34; fill: #cfe6d8; text-anchor: middle; remote-digit: 4; }
+        @button btn_reset { id: "btn.reset"; position_p: (0.802, 0.895, 0); extent_p: (0.168, 0.075, 0);
+            text: "0 RESET"; text-size-p: 0.34; fill: #ecd9cf; text-anchor: middle; remote-digit: 0; }
+    }
+
+    @interaction show_orbit { id: "i.orbit"; trigger: button.btn_orbit.activate; class: D1;
+        state { write page: int; } input { } set page = 0; }
+    @interaction show_grid { id: "i.grid"; trigger: button.btn_grid.activate; class: D1;
+        state { write page: int; } input { } set page = 1; }
+    @interaction deeper { id: "i.plus"; trigger: button.btn_plus.activate; class: D1;
+        state { read level: int; write level: int; } input { } set level = state.level + 1; }
+    @interaction shallower { id: "i.minus"; trigger: button.btn_minus.activate; class: D1;
+        state { read level: int; write level: int; } input { } set level = state.level + -1; }
+    @interaction reset { id: "i.reset"; trigger: button.btn_reset.activate; class: D1;
+        state { write level: int; write page: int; } input { } set level = 0;
+        set page = 0; }
+}

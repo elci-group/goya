@@ -1285,12 +1285,14 @@ version = "0.1.8"
 dependencies = [
  "emperor-runtime",
  "goya-caprichios",
+ "goya-escene",
  "goya-lang",
  "goya-scene-graphics",
  "nebula",
  "sash",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -2288,6 +2290,9 @@ dependencies = [
  "goya-speculation",
  "goya-state",
  "goya-wayland",
+ "vvf-container",
+ "vvf-core",
+ "vvf-decoder",
 ]
 
 [[package]]
@@ -2304,6 +2309,18 @@ name = "goya-html-tokenizer"
 version = "0.1.8"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "goya-injerto"
+version = "0.1.0"
+dependencies = [
+ "goya-lang",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zip",
 ]
 
 [[package]]
@@ -2397,9 +2414,11 @@ version = "0.1.8"
 name = "goya-resolver"
 version = "0.1.8"
 dependencies = [
+ "goya-escene",
  "goya-executable",
  "goya-lang",
  "goya-sdk",
+ "serde_json",
  "unicode-segmentation",
 ]
 
@@ -2472,6 +2491,7 @@ name = "goya-sdk"
 version = "0.1.8"
 dependencies = [
  "goya-caprichios",
+ "goya-escene",
  "goya-executable",
  "goya-ir",
  "goya-lang",
@@ -2481,7 +2501,9 @@ dependencies = [
  "goya-scene-graphics",
  "goya-state",
  "goya-vee",
+ "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -3270,6 +3292,7 @@ version = "0.0.1"
 dependencies = [
  "goya-caprichios",
  "goya-lang",
+ "proptest",
  "sha2",
 ]
 
@@ -3463,6 +3486,18 @@ dependencies = [
  "cfg_aliases 0.2.2",
  "libc",
  "memoffset",
+]
+
+[[package]]
+name = "nix"
+version = "0.31.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
+dependencies = [
+ "bitflags 2.13.2",
+ "cfg-if",
+ "cfg_aliases 0.2.2",
+ "libc",
 ]
 
 [[package]]
@@ -5596,6 +5631,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typed-path"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5729,6 +5770,24 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vvf-container"
+version = "0.0.1"
+dependencies = [
+ "vvf-core",
+]
+
+[[package]]
+name = "vvf-core"
+version = "0.0.1"
+
+[[package]]
+name = "vvf-decoder"
+version = "0.0.1"
+dependencies = [
+ "vvf-core",
+]
 
 [[package]]
 name = "wait-timeout"
@@ -6611,6 +6670,23 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "zip"
+version = "9.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eaeb7f16d2605b49aef586996ded29e65642fab7259a3077e537351df6d80426"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "getrandom 0.4.3",
+ "indexmap",
+ "libc",
+ "memchr",
+ "nix 0.31.4",
+ "typed-path",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

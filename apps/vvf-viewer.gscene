@@ -1,0 +1,60 @@
+// VVF Viewer — Goya desktop player scene.
+// Run from ~/goya with:
+//   cargo run -p goya-hello --bin vvf_player -- --live /path/to/video.vvf
+// The scene defines the interface. The Rust host supplies decoded pixels
+// to the Goya RGBA surface and handles transport controls.
+
+@ontology vvf_viewer {
+    @cell window {
+        position: (0, 0, 0)
+        extent: (240, 170, 0)
+        fill: #10141c
+
+        @cell title {
+            position_p: (0.5, 0.06, 0)
+            text: "vvf viewer"
+            text-size: 11
+            fill: #edf2fa
+            text-anchor: middle
+        }
+
+        @cell info {
+            position_p: (0.5, 0.13, 0)
+            text: "open a vvf file"
+            text-size: 7
+            fill: #9ba9bd
+            text-anchor: middle
+        }
+
+        @cell video_frame {
+            position: (12, 24, 0)
+            extent: (216, 104, 0)
+            fill: #05070a
+            stroke: #344052
+            stroke-width: 2
+        }
+
+        @cell frame_info {
+            position_p: (0.5, 0.77, 0)
+            text: "frame 0 / 0"
+            text-size: 7
+            fill: #c6d1e1
+            text-anchor: middle
+        }
+
+        @button btn_seek {
+            position: (12, 137, 0)
+            extent: (216, 8, 0)
+            text: "................................"
+            text-size: 6
+            fill: #283548
+        }
+
+        @button btn_home { position: (16, 151, 0); extent: (28, 12, 0); text: "home"; fill: #35445a }
+        @button btn_back { position: (52, 151, 0); extent: (28, 12, 0); text: "-5s"; fill: #35445a }
+        @button btn_prev { position: (88, 151, 0); extent: (24, 12, 0); text: "prev"; fill: #35445a }
+        @button btn_play { position: (116, 151, 0); extent: (32, 12, 0); text: "play"; fill: #167a59 }
+        @button btn_next { position: (152, 151, 0); extent: (24, 12, 0); text: "next"; fill: #35445a }
+        @button btn_forward { position: (180, 151, 0); extent: (32, 12, 0); text: "+5s"; fill: #35445a }
+    }
+}

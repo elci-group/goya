@@ -106,6 +106,7 @@ members = [
     "crates/goya-disparate-replay",
     "crates/goya-disparates",
     "crates/goya-cortados",
+    "crates/goya-injerto",
     "crates/goya-casa",
 ]
 

@@ -147,7 +147,10 @@ pub fn classify(
             }
             "C.PRECOMPUTED" => {
                 for ev in snapshot.by_kind(EvidenceKind::LoweringDecision) {
-                    if ev.payload.get("decision").and_then(|d| d.as_str()) == Some("precomputed") {
+                    // The payload schema (§8.2) spells compile-time
+                    // resolution `compile_time`; matching anything else
+                    // would make this arm unreachable dead code.
+                    if ev.payload.get("decision").and_then(|d| d.as_str()) == Some("compile_time") {
                         if let Some((start, end)) = span_fields(ev) {
                             push(&mut annotations, &reg, &mut counter, rule, source, Some((start, end)), ev);
                         }

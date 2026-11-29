@@ -8,6 +8,10 @@ use crate::accelerator_caprichio::{
 use crate::amd_apu_caprichio::{
     AmdApuArtifact, AmdApuDeclaration, RuntimeCapabilities as AmdApuHost, Target as AmdApuTarget,
 };
+use crate::amd_apu_gpu_caprichio::{
+    AmdApuGpuArtifact, AmdApuGpuDeclaration, RuntimeCapabilities as AmdApuGpuHost,
+    Target as AmdApuGpuTarget,
+};
 use crate::amd_desktop_caprichio::{
     AmdDesktopArtifact, AmdDesktopDeclaration, RuntimeCapabilities as AmdDesktopHost,
     Target as AmdDesktopTarget,
@@ -16,9 +20,20 @@ use crate::amd_epyc_caprichio::{
     AmdEpycArtifact, AmdEpycDeclaration, RuntimeCapabilities as AmdEpycHost,
     Target as AmdEpycTarget,
 };
+use crate::amd_gpu_caprichio::{
+    AmdGpuArtifact, AmdGpuDeclaration, RuntimeCapabilities as AmdGpuHost, Target as AmdGpuTarget,
+};
 use crate::amd_threadripper_caprichio::{
     AmdThreadripperArtifact, AmdThreadripperDeclaration,
     RuntimeCapabilities as AmdThreadripperHost, Target as AmdThreadripperTarget,
+};
+use crate::apple_a_caprichio::{
+    AppleAArtifact, AppleADeclaration, RuntimeCapabilities as AppleAAcceleratorHost,
+    Target as AppleAAcceleratorTarget,
+};
+use crate::apple_m_caprichio::{
+    AppleMArtifact, AppleMDeclaration, RuntimeCapabilities as AppleMAcceleratorHost,
+    Target as AppleMAcceleratorTarget,
 };
 use crate::apple_pay_caprichio::{
     ApplePayArtifact, ApplePayDeclaration, RuntimeCapabilities as ApplePayHost,
@@ -101,6 +116,10 @@ use crate::deadline_caprichio::{
     DeadlineArtifact, DeadlineDeclaration, RuntimeCapabilities as DeadlineRuntime,
     Target as DeadlineTarget,
 };
+use crate::direct_tuning_caprichio::{
+    DirectTuningArtifact, DirectTuningDeclaration, RuntimeCapabilities as DirectTuningRuntime,
+    Target as DirectTuningTarget,
+};
 use crate::exynos_accelerator_caprichio::{
     ExynosAcceleratorArtifact, ExynosAcceleratorDeclaration,
     RuntimeCapabilities as ExynosAcceleratorHost, Target as ExynosAcceleratorTarget,
@@ -125,6 +144,10 @@ use crate::input_validation_caprichio::{
 use crate::intel_desktop_caprichio::{
     IntelDesktopArtifact, IntelDesktopDeclaration, RuntimeCapabilities as IntelDesktopHost,
     Target as IntelDesktopTarget,
+};
+use crate::intel_gpu_caprichio::{
+    IntelGpuArtifact, IntelGpuDeclaration, RuntimeCapabilities as IntelGpuHost,
+    Target as IntelGpuTarget,
 };
 use crate::intel_mobile_caprichio::{
     IntelMobileArtifact, IntelMobileDeclaration, RuntimeCapabilities as IntelMobileHost,
@@ -222,6 +245,7 @@ pub struct Request {
     pub compression: Option<CompressionDeclaration>,
     pub batching: Option<BatchDeclaration>,
     pub deadline: Option<DeadlineDeclaration>,
+    pub direct_tuning: Option<DirectTuningDeclaration>,
     pub csv: Option<CsvDeclaration>,
     pub priority: Option<PriorityDeclaration>,
     pub parallelism: Option<ParallelismDeclaration>,
@@ -231,6 +255,8 @@ pub struct Request {
     pub touch_id: Option<TouchIdDeclaration>,
     pub face_id: Option<FaceIdDeclaration>,
     pub apple_pay: Option<ApplePayDeclaration>,
+    pub apple_a_neural_accel: Option<AppleADeclaration>,
+    pub apple_m_neural_accel: Option<AppleMDeclaration>,
     pub windows_hello: Option<WindowsHelloDeclaration>,
     pub google_pay: Option<GooglePayDeclaration>,
     pub samsung_pay: Option<SamsungPayDeclaration>,
@@ -249,11 +275,14 @@ pub struct Request {
     pub exynos_neural_accel: Option<ExynosAcceleratorDeclaration>,
     pub amd_desktop: Option<AmdDesktopDeclaration>,
     pub amd_apu: Option<AmdApuDeclaration>,
+    pub amd_gpu: Option<AmdGpuDeclaration>,
+    pub amd_apu_gpu: Option<AmdApuGpuDeclaration>,
     pub amd_threadripper: Option<AmdThreadripperDeclaration>,
     pub amd_epyc: Option<AmdEpycDeclaration>,
     pub intel_desktop: Option<IntelDesktopDeclaration>,
     pub intel_mobile: Option<IntelMobileDeclaration>,
     pub intel_xeon: Option<IntelXeonDeclaration>,
+    pub intel_gpu: Option<IntelGpuDeclaration>,
     pub accelerator_model: Option<AcceleratorDeclaration>,
     pub colour_cue: Option<ColourCueDeclaration>,
     pub sso_google: Option<GoogleSsoDeclaration>,
@@ -293,6 +322,8 @@ pub struct HostProfile {
     pub batching_runtime: BatchRuntime,
     pub deadline_target: DeadlineTarget,
     pub deadline_runtime: DeadlineRuntime,
+    pub direct_tuning_target: DirectTuningTarget,
+    pub direct_tuning_runtime: DirectTuningRuntime,
     pub csv_target: CsvTarget,
     pub csv_host: CsvHost,
     pub priority_target: PriorityTarget,
@@ -311,6 +342,10 @@ pub struct HostProfile {
     pub face_id_host: FaceIdHost,
     pub apple_pay_target: ApplePayTarget,
     pub apple_pay_host: ApplePayHost,
+    pub apple_a_accelerator_target: AppleAAcceleratorTarget,
+    pub apple_a_accelerator_host: AppleAAcceleratorHost,
+    pub apple_m_accelerator_target: AppleMAcceleratorTarget,
+    pub apple_m_accelerator_host: AppleMAcceleratorHost,
     pub windows_hello_target: WindowsHelloTarget,
     pub windows_hello_host: WindowsHelloHost,
     pub google_pay_target: GooglePayTarget,
@@ -347,6 +382,10 @@ pub struct HostProfile {
     pub amd_desktop_host: AmdDesktopHost,
     pub amd_apu_target: AmdApuTarget,
     pub amd_apu_host: AmdApuHost,
+    pub amd_gpu_target: AmdGpuTarget,
+    pub amd_gpu_host: AmdGpuHost,
+    pub amd_apu_gpu_target: AmdApuGpuTarget,
+    pub amd_apu_gpu_host: AmdApuGpuHost,
     pub amd_threadripper_target: AmdThreadripperTarget,
     pub amd_threadripper_host: AmdThreadripperHost,
     pub amd_epyc_target: AmdEpycTarget,
@@ -357,6 +396,8 @@ pub struct HostProfile {
     pub intel_mobile_host: IntelMobileHost,
     pub intel_xeon_target: IntelXeonTarget,
     pub intel_xeon_host: IntelXeonHost,
+    pub intel_gpu_target: IntelGpuTarget,
+    pub intel_gpu_host: IntelGpuHost,
     pub accelerator_model_target: AcceleratorModelTarget,
     pub accelerator_model_host: AcceleratorModelHost,
     pub colour_cue_target: ColourCueTarget,
@@ -418,8 +459,13 @@ pub const fn supported_contracts() -> &'static [&'static str] {
         crate::intel_desktop_caprichio::CONTRACT,
         crate::intel_mobile_caprichio::CONTRACT,
         crate::intel_xeon_caprichio::CONTRACT,
+        crate::amd_apu_gpu_caprichio::CONTRACT,
+        crate::amd_gpu_caprichio::CONTRACT,
         crate::metal_caprichio::CONTRACT,
+        crate::intel_gpu_caprichio::CONTRACT,
         crate::nvidia_accelerator_caprichio::CONTRACT,
+        crate::apple_a_caprichio::CONTRACT,
+        crate::apple_m_caprichio::CONTRACT,
         crate::exynos_accelerator_caprichio::CONTRACT,
         crate::kirin_accelerator_caprichio::CONTRACT,
         crate::mediatek_accelerator_caprichio::CONTRACT,
@@ -435,6 +481,7 @@ pub const fn supported_contracts() -> &'static [&'static str] {
         crate::microsoft_sso_caprichio::CONTRACT,
         crate::x_sso_caprichio::CONTRACT,
         crate::input_validation_caprichio::CONTRACT,
+        crate::direct_tuning_caprichio::CONTRACT,
         crate::memory_caprichio::CONTRACT,
         crate::CONTRACT,
         crate::http_caprichio::CONTRACT,
@@ -463,6 +510,7 @@ pub enum NegotiationError {
     Compression(crate::compression_caprichio::Diagnostic),
     Batching(crate::batching_caprichio::Diagnostic),
     Deadline(crate::deadline_caprichio::Diagnostic),
+    DirectTuning(crate::direct_tuning_caprichio::Diagnostic),
     Csv(crate::csv_caprichio::Diagnostic),
     Priority(crate::priority_caprichio::Diagnostic),
     Parallelism(crate::parallelism_caprichio::Diagnostic),
@@ -473,14 +521,19 @@ pub enum NegotiationError {
     KirinAccelerator(crate::kirin_accelerator_caprichio::KirinAcceleratorDiagnostic),
     NvidiaCuda(crate::nvidia_accelerator_caprichio::NvidiaCudaDiagnostic),
     SnapdragonAccelerator(crate::snapdragon_accelerator_caprichio::SnapdragonAcceleratorDiagnostic),
+    AppleAAccelerator(crate::apple_a_caprichio::AppleADiagnostic),
+    AppleMAccelerator(crate::apple_m_caprichio::AppleMDiagnostic),
     ExynosAccelerator(crate::exynos_accelerator_caprichio::ExynosAcceleratorDiagnostic),
     AmdDesktop(crate::amd_desktop_caprichio::AmdDesktopDiagnostic),
     AmdApu(crate::amd_apu_caprichio::AmdApuDiagnostic),
+    AmdGpu(crate::amd_gpu_caprichio::AmdGpuDiagnostic),
+    AmdApuGpu(crate::amd_apu_gpu_caprichio::AmdApuGpuDiagnostic),
     AmdThreadripper(crate::amd_threadripper_caprichio::AmdThreadripperDiagnostic),
     AmdEpyc(crate::amd_epyc_caprichio::AmdEpycDiagnostic),
     IntelDesktop(crate::intel_desktop_caprichio::IntelDesktopDiagnostic),
     IntelMobile(crate::intel_mobile_caprichio::IntelMobileDiagnostic),
     IntelXeon(crate::intel_xeon_caprichio::IntelXeonDiagnostic),
+    IntelGpu(crate::intel_gpu_caprichio::IntelGpuDiagnostic),
     Metal(crate::metal_caprichio::Diagnostic),
     TouchId(crate::touch_id_caprichio::Diagnostic),
     FaceId(crate::face_id_caprichio::Diagnostic),
@@ -534,6 +587,9 @@ impl fmt::Display for NegotiationError {
             Self::Compression(error) => write!(f, "compression negotiation failed: {error}"),
             Self::Batching(error) => write!(f, "batching negotiation failed: {error}"),
             Self::Deadline(error) => write!(f, "deadline negotiation failed: {error}"),
+            Self::DirectTuning(error) => {
+                write!(f, "direct tuning negotiation failed: {error}")
+            }
             Self::Csv(error) => write!(f, "CSV negotiation failed: {error}"),
             Self::Priority(error) => write!(f, "priority queue negotiation failed: {error}"),
             Self::Parallelism(error) => write!(f, "parallelism negotiation failed: {error}"),
@@ -572,6 +628,20 @@ impl fmt::Display for NegotiationError {
                     err = error
                 )
             }
+            Self::AppleAAccelerator(error) => {
+                write!(
+                    f,
+                    "Apple A-series neural-acceleration negotiation failed: {e}",
+                    e = error
+                )
+            }
+            Self::AppleMAccelerator(error) => {
+                write!(
+                    f,
+                    "Apple M-series neural-acceleration negotiation failed: {e}",
+                    e = error
+                )
+            }
             Self::ExynosAccelerator(error) => {
                 write!(
                     f,
@@ -583,6 +653,10 @@ impl fmt::Display for NegotiationError {
                 write!(f, "AMD desktop CPU negotiation failed: {e}", e = error)
             }
             Self::AmdApu(error) => write!(f, "AMD APU negotiation failed: {e}", e = error),
+            Self::AmdGpu(error) => write!(f, "AMD GPU negotiation failed: {e}", e = error),
+            Self::AmdApuGpu(error) => {
+                write!(f, "AMD APU iGPU negotiation failed: {e}", e = error)
+            }
             Self::AmdThreadripper(error) => {
                 write!(f, "AMD Threadripper negotiation failed: {e}", e = error)
             }
@@ -596,6 +670,7 @@ impl fmt::Display for NegotiationError {
             Self::IntelXeon(error) => {
                 write!(f, "Intel Xeon CPU negotiation failed: {e}", e = error)
             }
+            Self::IntelGpu(error) => write!(f, "Intel GPU negotiation failed: {e}", e = error),
             Self::Metal(error) => write!(f, "Metal dispatch negotiation failed: {error}"),
             Self::TouchId(error) => write!(f, "Touch ID negotiation failed: {error}"),
             Self::FaceId(error) => write!(f, "Face ID negotiation failed: {error}"),

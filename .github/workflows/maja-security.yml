@@ -1,0 +1,162 @@
+# Maja Security CI - Phase 0 Foundation
+# Runs cargo audit, cargo deny, and generates SBOMs for Maja crates
+
+name: Maja Security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/maja/**'
+      - 'crates/maja-semantic/**'
+      - 'crates/maja-runtime/**'
+      - 'crates/maja-frampton/**'
+      - 'Cargo.lock'
+      - 'deny.toml'
+      - '.github/workflows/maja-security.yml'
+  pull_request:
+    paths:
+      - 'crates/maja/**'
+      - 'crates/maja-semantic/**'
+      - 'crates/maja-runtime/**'
+      - 'crates/maja-frampton/**'
+      - 'Cargo.lock'
+      - 'deny.toml'
+      - '.github/workflows/maja-security.yml'
+
+permissions:
+  contents: read
+  security-events: write  # for SARIF upload
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  audit:
+    name: Cargo Audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Run cargo audit
+        run: cargo audit --workspace --deny warnings
+        working-directory: /home/sal/goya
+      - name: Run cargo audit on Maja crates only
+        run: |
+          cargo audit -p maja -p maja-semantic -p maja-runtime -p maja-frampton --deny warnings
+        working-directory: /home/sal/goya
+
+  deny:
+    name: Cargo Deny
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Run cargo deny check
+        run: cargo deny check
+        working-directory: /home/sal/goya
+      - name: Run cargo deny check on Maja crates
+        run: cargo deny check -p maja -p maja-semantic -p maja-runtime -p maja-frampton
+        working-directory: /home/sal/goya
+
+  sbom:
+    name: Generate SBOMs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Install cargo-sbom
+        run: cargo install cargo-sbom --locked
+      - name: Generate SBOM for maja
+        run: cargo sbom --cargo-package maja --output-format cyclone_dx_json_1_6 > maja-sbom.json
+        working-directory: /home/sal/goya
+      - name: Generate SBOM for maja-semantic
+        run: cargo sbom --cargo-package maja-semantic --output-format cyclone_dx_json_1_6 > maja-semantic-sbom.json
+        working-directory: /home/sal/goya
+      - name: Generate SBOM for maja-runtime
+        run: cargo sbom --cargo-package maja-runtime --output-format cyclone_dx_json_1_6 > maja-runtime-sbom.json
+        working-directory: /home/sal/goya
+      - name: Generate SBOM for maja-frampton
+        run: cargo sbom --cargo-package maja-frampton --output-format cyclone_dx_json_1_6 > maja-frampton-sbom.json
+        working-directory: /home/sal/goya
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: maja-sboms
+          path: |
+            /home/sal/goya/maja-sbom.json
+            /home/sal/goya/maja-semantic-sbom.json
+            /home/sal/goya/maja-runtime-sbom.json
+            /home/sal/goya/maja-frampton-sbom.json
+          retention-days: 30
+
+  reproducible-build:
+    name: Reproducible Build Verification
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Maja crates (first build)
+        run: cargo build --release -p maja -p maja-semantic -p maja-runtime -p maja-frampton
+        working-directory: /home/sal/goya
+      - name: Record first build hashes
+        run: |
+          mkdir -p /tmp/build1
+          cp target/release/maja /tmp/build1/
+          cp target/release/libmaja_semantic.rlib /tmp/build1/ 2>/dev/null || true
+          cp target/release/libmaja_runtime.rlib /tmp/build1/ 2>/dev/null || true
+          cp target/release/libmaja_frampton.rlib /tmp/build1/ 2>/dev/null || true
+          sha256sum /tmp/build1/* > /tmp/hashes1.txt
+          cat /tmp/hashes1.txt
+      - name: Clean and rebuild
+        run: |
+          cargo clean -p maja -p maja-semantic -p maja-runtime -p maja-frampton
+          cargo build --release -p maja -p maja-semantic -p maja-runtime -p maja-frampton
+        working-directory: /home/sal/goya
+      - name: Record second build hashes
+        run: |
+          mkdir -p /tmp/build2
+          cp target/release/maja /tmp/build2/
+          cp target/release/libmaja_semantic.rlib /tmp/build2/ 2>/dev/null || true
+          cp target/release/libmaja_runtime.rlib /tmp/build2/ 2>/dev/null || true
+          cp target/release/libmaja_frampton.rlib /tmp/build2/ 2>/dev/null || true
+          sha256sum /tmp/build2/* > /tmp/hashes2.txt
+          cat /tmp/hashes2.txt
+      - name: Compare build hashes
+        run: |
+          diff /tmp/hashes1.txt /tmp/hashes2.txt && echo "✓ Reproducible build verified: bit-for-bit identical" || (echo "✗ Build not reproducible!" && diff /tmp/hashes1.txt /tmp/hashes2.txt && exit 1)
+
+  property-tests:
+    name: Property-Based Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Run property-based tests for Maja crates
+        run: cargo test --package maja --package maja-semantic --package maja-runtime --package maja-frampton property 2>&1 | head -100 || true
+        working-directory: /home/sal/goya
+        # Note: property tests will be added in Phase 0 follow-up
+
+  summary:
+    name: Security Gate Summary
+    needs: [audit, deny, sbom, reproducible-build]
+    runs-on: ubuntu-24.04
+    if: always()
+    steps:
+      - name: Check all security gates passed
+        run: |
+          if [[ "${{ needs.audit.result }}" != "success" ]]; then echo "❌ Cargo Audit failed"; exit 1; fi
+          if [[ "${{ needs.deny.result }}" != "success" ]]; then echo "❌ Cargo Deny failed"; exit 1; fi
+          if [[ "${{ needs.sbom.result }}" != "success" ]]; then echo "❌ SBOM generation failed"; exit 1; fi
+          if [[ "${{ needs.reproducible-build.result }}" != "success" ]]; then echo "❌ Reproducible build failed"; exit 1; fi
+          echo "✅ All Maja security gates passed"

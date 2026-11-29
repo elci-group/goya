@@ -64,7 +64,8 @@ pub enum InterpretationEvent {
     InvocationAggregated {
         span: (usize, usize),
         invocation_count: u64,
-        window_ns: String,
+        /// Observation window in nanoseconds (schema: positive integer).
+        window_ns: u64,
     },
     LatencyObserved {
         span: (usize, usize),

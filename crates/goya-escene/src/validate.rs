@@ -144,6 +144,16 @@ fn validate_inner(artefact: &Artefact, rules: &RuleRegistry) -> Result<(), Vec<V
     check_unique(&artefact.implementations.iter().map(|i| i.id.clone()).collect::<Vec<_>>(), "identity_uniqueness", "implementation", &mut v);
     check_unique(&artefact.caprichios.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), "identity_uniqueness", "caprichio", &mut v);
 
+    // Typed payload conformance (§8.2): every evidence payload must satisfy
+    // its registered kind's typed schema, and payload spans must stay within
+    // the exact source snapshot.
+    for violation in crate::payloads::validate_payloads(&artefact.evidence, artefact.source.byte_length) {
+        v.push(Violation {
+            domain: "payload_schema",
+            message: violation.to_string(),
+        });
+    }
+
     // Caprichio status: applied annotations must reference evidence of actual
     // application; a Caprichio recorded as applied must carry application
     // evidence with status "applied" (ESC-INV-010, ESC-G06).

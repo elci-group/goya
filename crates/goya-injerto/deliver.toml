@@ -1,0 +1,23 @@
+[[file]]
+path = "src/lib.rs"
+forbid_regex = ["TODO", "unimplemented!"]
+[[file]]
+path = "README.md"
+[[file]]
+path = "src/layout.rs"
+forbid_regex = ["TODO", "unimplemented!"]
+[[file]]
+path = "tests/fixtures/layout-demo/res/layout/main.xml"
+[[command]]
+name = "decomposition and hostile-input tests"
+cmd = ["cargo", "test", "--offline", "-p", "goya-injerto"]
+timeout_secs = 120
+stdout_contains = ["test result: ok"]
+[[command]]
+name = "format"
+cmd = ["cargo", "fmt", "-p", "goya-injerto", "--check"]
+timeout_secs = 30
+[[command]]
+name = "lint"
+cmd = ["cargo", "clippy", "--offline", "-p", "goya-injerto", "--all-targets", "--", "-D", "warnings"]
+timeout_secs = 60

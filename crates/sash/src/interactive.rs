@@ -390,17 +390,7 @@ fn admit_with(
             input_index,
         )?
     } else {
-        let display_id = format!("state.{state_key}");
-        if controls[state_index].semantic_id != display_id {
-            return Err(admit::cap(
-                format!(
-                    "result id '{}' does not display state.{state_key}",
-                    controls[state_index].semantic_id
-                ),
-                "Set the result cell id to state.<key>.",
-                Some(controls[state_index].id_range),
-            ));
-        }
+        validate_static_result(&controls[state_index], state_key)?;
         let initial_state = parse_canonical_i64(&controls[state_index].text).ok_or_else(|| {
             admit::cap(
                 "the result text is not the canonical decimal of an i64",
@@ -410,13 +400,7 @@ fn admit_with(
         })?;
         (initial_state, None)
     };
-    let initial_input = parse_canonical_i64(&controls[input_index].text).ok_or_else(|| {
-        admit::cap(
-            "the input text is not the canonical decimal of an i64",
-            "Use the shortest decimal form. The edit starts with that value.",
-            Some(controls[input_index].text_range),
-        )
-    })?;
+    let initial_input = validate_canonical_int(&controls[input_index], "input")?;
     let (profile, copy_allowed, paste_allowed, cut_mode) =
         clipboard_profile(parsed, root, input_index)?;
     let (width_dip, height_dip) = admit::dips(
@@ -925,6 +909,31 @@ fn place_control(
         shows: cell.text_from.clone(),
     });
     Ok(())
+}
+
+fn validate_static_result(control: &PlacedControl, state_key: &str) -> Result<(), Diagnostic> {
+    let display_id = format!("state.{state_key}");
+    if control.semantic_id != display_id {
+        return Err(admit::cap(
+            format!(
+                "result id '{}' does not display state.{state_key}",
+                control.semantic_id
+            ),
+            "Set the result cell id to state.<key>.",
+            Some(control.id_range),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_canonical_int(control: &PlacedControl, what: &str) -> Result<i64, Diagnostic> {
+    parse_canonical_i64(&control.text).ok_or_else(|| {
+        admit::cap(
+            format!("the {what} text is not the canonical decimal of an i64"),
+            "Use the shortest decimal form. The edit starts with that value.",
+            Some(control.text_range),
+        )
+    })
 }
 
 pub fn generate(app: &AdmittedInteractive, floor: crate::api_floor::ApiFloor) -> Generated {

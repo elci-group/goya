@@ -645,112 +645,8 @@ fn validate_graph<'a>(
         "CSIR node and edge identifiers must be unique and sorted",
     )?;
     for node in &csir.nodes {
-        let origin = &node.origin;
-        let Some(source) = sources.get(origin.path.as_str()) else {
-            return Err(admission_error(
-                CSIR_PATH,
-                "CSIR origin is outside the source inventory",
-            ));
-        };
-        require(
-            valid_id(&node.id)
-                && node.level == "implementation"
-                && !node.payload.syntax_kind.is_empty()
-                && strictly_sorted(node.payload.observations.iter())
-                && strictly_sorted(node.unresolved.iter())
-                && node.unresolved.iter().all(|reason| !reason.is_empty())
-                && (node.kind != Kind::Unresolved || !node.unresolved.is_empty())
-                && source.valid_origin(origin, &node.payload),
-            CSIR_PATH,
-            format!("invalid CSIR origin or opaque node {}", node.id),
-        )?;
-        let type_parameter_name = node.payload.syntax_kind == "type_identifier"
-            && parents
-                .get(node.id.as_str())
-                .is_some_and(|parent| parent.payload.syntax_kind == "type_parameter");
-        let reference =
-            reference_syntax(&node.payload.syntax_kind).filter(|_| !type_parameter_name);
-        require(
-            evidence_ids(&node.id, &node.evidence, &nodes)
-                && reference.is_some() == node.payload.resolution.is_some()
-                && reference
-                    .is_none_or(|role| node.payload.observations.iter().any(|value| value == role))
-                && match &node.payload.resolution {
-                    Some(Resolution::Unknown) => {
-                        node.evidence.is_empty()
-                            && node
-                                .unresolved
-                                .iter()
-                                .any(|reason| reason.starts_with("COR-E110: "))
-                    }
-                    Some(Resolution::SuppliedDeclaration {
-                        target_node_id,
-                        basis,
-                    }) => {
-                        manifest.source_syntax.len() == 1
-                            && manifest.completeness.syntax_complete
-                            && basis == "unique_top_level_same_unit_header"
-                            && node.payload.syntax_kind == "type_identifier"
-                            && node.evidence.as_slice() == [target_node_id.as_str()]
-                            && nodes.get(target_node_id.as_str()).is_some_and(|target| {
-                                target.origin.path == origin.path
-                                    && target.kind == Kind::Type
-                                    && node.payload.name.is_some()
-                                    && node.payload.name == target.payload.name
-                                    && parents.get(target.id.as_str()).is_some_and(|parent| {
-                                        parent.payload.syntax_kind == "program"
-                                    })
-                                    && valid_header_target(node, target, &parents)
-                            })
-                    }
-                    None => node.evidence.is_empty(),
-                },
-            CSIR_PATH,
-            format!("invalid resolution evidence on {}", node.id),
-        )?;
-        let Some(element) = elements.get(node.id.as_str()) else {
-            return Err(admission_error(
-                CSIR_PATH,
-                format!("missing FAIR element for {}", node.id),
-            ));
-        };
-        let provenance = &element.provenance;
-        let expected_kind = fair_kind(&node.payload.syntax_kind);
-        let classification = &element.representability;
-        let disposition_matches = if expected_kind == ElementKind::Unknown {
-            classification.status == RepresentabilityStatus::Undetermined
-                && classification.reason.as_deref() == Some("NO_FAIR_KIND")
-        } else {
-            classification.status == RepresentabilityStatus::Extracted
-                && classification.reason.is_none()
-        };
-        require(
-            node.fair_element_id.as_deref() == Some(node.id.as_str())
-                && provenance.file == origin.path
-                && provenance.line == node.payload.line
-                && provenance.span_start == Some(origin.start_byte as u64)
-                && provenance.span_end == Some(origin.end_byte as u64)
-                && !provenance.fallback_origin
-                && element.kind == expected_kind
-                && disposition_matches
-                && element.semantics.get("observed")
-                    == Some(&SemanticsValue::Str(node.payload.syntax_kind.clone()))
-                && element.semantics.get("raw_sha256")
-                    == Some(&SemanticsValue::Str(origin.raw_sha256.clone()))
-                && element.semantics.get("unresolved")
-                    == Some(&SemanticsValue::List(
-                        node.unresolved
-                            .iter()
-                            .cloned()
-                            .map(SemanticsValue::Str)
-                            .collect(),
-                    )),
-            CSIR_PATH,
-            format!(
-                "FAIR provenance, authority or unresolved facts differ for {}",
-                node.id
-            ),
-        )?;
+        validate_node_origin(node, &parents, &nodes, manifest, sources)?;
+        validate_node_fair_binding(node, fair, &elements)?;
     }
     // Every nonempty Java source has an original-byte unit even on parse failure.
     let units: BTreeMap<_, _> = csir
@@ -780,6 +676,129 @@ fn validate_graph<'a>(
         "source unit coverage, FAIR attachments or proof dependencies are invalid",
     )?;
     Ok(nodes)
+}
+
+fn validate_node_origin<'a>(
+    node: &Node,
+    parents: &BTreeMap<&str, &Node>,
+    nodes: &BTreeMap<&'a str, &'a Node>,
+    manifest: &Manifest,
+    sources: &BTreeMap<&str, SourceView<'_>>,
+) -> Result<(), Vec<Diagnostic>> {
+    let origin = &node.origin;
+    let Some(source) = sources.get(origin.path.as_str()) else {
+        return Err(admission_error(
+            CSIR_PATH,
+            "CSIR origin is outside the source inventory",
+        ));
+    };
+    require(
+        valid_id(&node.id)
+            && node.level == "implementation"
+            && !node.payload.syntax_kind.is_empty()
+            && strictly_sorted(node.payload.observations.iter())
+            && strictly_sorted(node.unresolved.iter())
+            && node.unresolved.iter().all(|reason| !reason.is_empty())
+            && (node.kind != Kind::Unresolved || !node.unresolved.is_empty())
+            && source.valid_origin(origin, &node.payload),
+        CSIR_PATH,
+        format!("invalid CSIR origin or opaque node {}", node.id),
+    )?;
+    let type_parameter_name = node.payload.syntax_kind == "type_identifier"
+        && parents
+            .get(node.id.as_str())
+            .is_some_and(|parent| parent.payload.syntax_kind == "type_parameter");
+    let reference =
+        reference_syntax(&node.payload.syntax_kind).filter(|_| !type_parameter_name);
+    require(
+        evidence_ids(&node.id, &node.evidence, nodes)
+            && reference.is_some() == node.payload.resolution.is_some()
+            && reference
+                .is_none_or(|role| node.payload.observations.iter().any(|value| value == role))
+            && match &node.payload.resolution {
+                Some(Resolution::Unknown) => {
+                    node.evidence.is_empty()
+                        && node
+                            .unresolved
+                            .iter()
+                            .any(|reason| reason.starts_with("COR-E110: "))
+                }
+                Some(Resolution::SuppliedDeclaration {
+                    target_node_id,
+                    basis,
+                }) => {
+                    manifest.source_syntax.len() == 1
+                        && manifest.completeness.syntax_complete
+                        && basis == "unique_top_level_same_unit_header"
+                        && node.payload.syntax_kind == "type_identifier"
+                        && node.evidence.as_slice() == [target_node_id.as_str()]
+                        && nodes.get(target_node_id.as_str()).is_some_and(|target| {
+                            target.origin.path == origin.path
+                                && target.kind == Kind::Type
+                                && node.payload.name.is_some()
+                                && node.payload.name == target.payload.name
+                                && parents.get(target.id.as_str()).is_some_and(|parent| {
+                                    parent.payload.syntax_kind == "program"
+                                })
+                                && valid_header_target(node, target, parents)
+                        })
+                }
+                None => node.evidence.is_empty(),
+            },
+        CSIR_PATH,
+        format!("invalid resolution evidence on {}", node.id),
+    )
+}
+
+fn validate_node_fair_binding(
+    node: &Node,
+    _fair: &FairDocument,
+    elements: &BTreeMap<&str, &goya_fair::FairElement>,
+) -> Result<(), Vec<Diagnostic>> {
+    let Some(element) = elements.get(node.id.as_str()) else {
+        return Err(admission_error(
+            CSIR_PATH,
+            format!("missing FAIR element for {}", node.id),
+        ));
+    };
+    let provenance = &element.provenance;
+    let origin = &node.origin;
+    let expected_kind = fair_kind(&node.payload.syntax_kind);
+    let classification = &element.representability;
+    let disposition_matches = if expected_kind == ElementKind::Unknown {
+        classification.status == RepresentabilityStatus::Undetermined
+            && classification.reason.as_deref() == Some("NO_FAIR_KIND")
+    } else {
+        classification.status == RepresentabilityStatus::Extracted
+            && classification.reason.is_none()
+    };
+    require(
+        node.fair_element_id.as_deref() == Some(node.id.as_str())
+            && provenance.file == origin.path
+            && provenance.line == node.payload.line
+            && provenance.span_start == Some(origin.start_byte as u64)
+            && provenance.span_end == Some(origin.end_byte as u64)
+            && !provenance.fallback_origin
+            && element.kind == expected_kind
+            && disposition_matches
+            && element.semantics.get("observed")
+                == Some(&SemanticsValue::Str(node.payload.syntax_kind.clone()))
+            && element.semantics.get("raw_sha256")
+                == Some(&SemanticsValue::Str(origin.raw_sha256.clone()))
+            && element.semantics.get("unresolved")
+                == Some(&SemanticsValue::List(
+                    node.unresolved
+                        .iter()
+                        .cloned()
+                        .map(SemanticsValue::Str)
+                        .collect(),
+                )),
+        CSIR_PATH,
+        format!(
+            "FAIR provenance, authority or unresolved facts differ for {}",
+            node.id
+        ),
+    )
 }
 
 fn valid_header_target(node: &Node, target: &Node, parents: &BTreeMap<&str, &Node>) -> bool {

@@ -72,3 +72,82 @@ isolated Chrome profile, self-signed certificate checks bypassed, 10 warmups,
 3.8 ms and p95 6.0 ms through complete response-body consumption. This does not
 measure production network, certificate validation, external latency or other
 platforms.
+
+## GSSH/6 negotiation and catalog benchmarks (2026-11-28)
+
+A manual, ignored-by-default microbenchmark
+(`tests/gssh6_benchmark.rs`, test
+`library_negotiation_and_catalog_benchmark`) covering three groups:
+
+- Catalog normalize and normalize+lower sweeps for each of the 11 registered
+  hardware catalog families (`nvidia_accelerator`, `amd_gpu`,
+  `amd_apu_gpu`, `intel_gpu`, `snapdragon_accelerator`,
+  `exynos_accelerator`, `mediatek_accelerator`, `tensor_accelerator`,
+  `kirin_accelerator`, `apple_a`, `apple_m`, reported under the module
+  names ending `_caprichio`). Each measurement cycles every catalog row of
+  the family through a minimal declaration (64 threads/workgroup, 1
+  block/workgroup, 4096 bytes shared/LDS/SLM, 1 layer, 1 batch, 4096-byte
+  weight bound). The normalize-only sweep covers every row; the
+  normalize+lower sweep covers only the rows that lower successfully by
+  design (the family's gating fact: NVIDIA `int8_tensor`, AMD GPU
+  `matrix_int8`, AMD APU iGPU `ai_accel`, Intel `xmx`, mobile `int8_accel`,
+  Apple `neural_engine != "none"`; NVIDIA and Intel lowerings report an Int8
+  model, Apple lowerings an FP16 model). Normalization is host-free;
+  lowering uses all-true `RuntimeCapabilities`.
+- Mixed registry negotiation: one `Request` with 15 capability IDs and 15
+  declarations (network, storage, memory, compute, data, progress,
+  checksum, retry, filesystem, http, stream, compression, batching,
+  deadline, priority) against an all-true `HostProfile`.
+- Registry metadata iteration: one full pass over `supported_contracts()`
+  plus `catalog::definitions()` (80 draft definitions) per iteration.
+
+Run command:
+
+`cargo test --release -p goya-caprichios --test gssh6_benchmark -- --ignored --nocapture`
+
+Each printed line follows `BENCHMARK <name> <ops_per_sec> ops_per_sec` plus
+`BENCHMARK <name>_total <ms> ms`. Catalog sweeps are row-weighted (about
+20,000 row operations each, cycling full catalog passes); negotiation ran
+10,000 iterations; metadata iteration ran 100,000 iterations. Total measured
+time was about 0.3 s, well under the roughly one-minute guard. As above,
+these are single local smoke measurements, not regression thresholds or
+conformance evidence; numbers compare only against this toolchain and
+environment, and change with machine load (other builds were running on the
+host during this sample, which is visible as run-to-run variance of up to
+about 2x on the shortest measurements).
+
+Recorded 2026-11-28 on Linux x86_64 with the same rustc as the section
+above, release profile.
+
+| Benchmark | Iterations | ops/sec | Elapsed |
+| --- | ---: | ---: | ---: |
+| catalog_normalize_nvidia_accelerator_caprichio | 19,967 rows | 13,548,780 rows/s | 1.47 ms |
+| catalog_normalize_lower_nvidia_accelerator_caprichio | 20,000 rows | 1,402,512 rows/s | 14.26 ms |
+| catalog_normalize_amd_gpu_caprichio | 19,981 rows | 29,538,772 rows/s | 0.68 ms |
+| catalog_normalize_lower_amd_gpu_caprichio | 19,995 rows | 1,776,528 rows/s | 11.26 ms |
+| catalog_normalize_amd_apu_gpu_caprichio | 19,992 rows | 48,818,605 rows/s | 0.41 ms |
+| catalog_normalize_lower_amd_apu_gpu_caprichio | 20,000 rows | 2,190,947 rows/s | 9.13 ms |
+| catalog_normalize_intel_gpu_caprichio | 19,988 rows | 48,678,609 rows/s | 0.41 ms |
+| catalog_normalize_lower_intel_gpu_caprichio | 20,000 rows | 1,888,336 rows/s | 10.59 ms |
+| catalog_normalize_snapdragon_accelerator_caprichio | 19,965 rows | 25,180,832 rows/s | 0.79 ms |
+| catalog_normalize_lower_snapdragon_accelerator_caprichio | 19,964 rows | 2,290,481 rows/s | 8.72 ms |
+| catalog_normalize_exynos_accelerator_caprichio | 19,998 rows | 43,796,675 rows/s | 0.46 ms |
+| catalog_normalize_lower_exynos_accelerator_caprichio | 19,998 rows | 2,468,832 rows/s | 8.10 ms |
+| catalog_normalize_mediatek_accelerator_caprichio | 20,000 rows | 49,262,054 rows/s | 0.41 ms |
+| catalog_normalize_lower_mediatek_accelerator_caprichio | 20,000 rows | 2,225,711 rows/s | 8.99 ms |
+| catalog_normalize_tensor_accelerator_caprichio | 20,000 rows | 50,446,578 rows/s | 0.40 ms |
+| catalog_normalize_lower_tensor_accelerator_caprichio | 20,000 rows | 2,393,030 rows/s | 8.36 ms |
+| catalog_normalize_kirin_accelerator_caprichio | 20,000 rows | 26,579,274 rows/s | 0.75 ms |
+| catalog_normalize_lower_kirin_accelerator_caprichio | 20,000 rows | 2,552,667 rows/s | 7.83 ms |
+| catalog_normalize_apple_a_caprichio | 19,994 rows | 49,318,096 rows/s | 0.41 ms |
+| catalog_normalize_lower_apple_a_caprichio | 19,992 rows | 2,334,014 rows/s | 8.57 ms |
+| catalog_normalize_apple_m_caprichio | 20,000 rows | 25,755,837 rows/s | 0.78 ms |
+| catalog_normalize_lower_apple_m_caprichio | 20,000 rows | 1,357,736 rows/s | 14.73 ms |
+| registry_negotiate_mixed (15 contracts) | 10,000 | 148,977 negotiations/s | 67.12 ms |
+| registry_supported_contracts_iter | 100,000 | 13,274,437 iterations/s | 7.53 ms |
+| gssh6_resolve_eight_rules | 500 | 172,308 resolutions/s (8 rules incl. catalog sweeps + lower_checked) | 2.90 ms |
+
+These are local microbenchmark numbers only. They do not measure GPU, DSP,
+NPU, or Neural Engine execution, negotiation correctness, or platform
+conformance, and no family was excluded: every one of the 11 families
+produced both a normalize-only and a normalize+lower measurement.

@@ -1,4 +1,46 @@
-# Network Caprichio prototype
+# Goya Caprichios
+
+`goya-caprichios` is a Rust library for describing, validating and negotiating
+bounded capabilities. Its maturity varies by module: some catalog entries are
+draft metadata, some recipes build process-local plans or adapters, and a
+smaller set has controlled-host integration coverage. A successful build or
+negotiation is not evidence that an OS service, accelerator, sensor or
+peripheral performed the operation; each recipe documents its boundary below.
+
+For GPU work, `amd_gpu_caprichio` and `amd_apu_gpu_caprichio` validate a HIP
+launch-plan shape. Their artifacts do not compile kernels or launch GPU work.
+The AMD declarations distinguish general compute from Int8 matrix workloads;
+the latter are accepted only for catalog entries with documented matrix
+capability.
+
+## Start here
+
+The catalog is metadata, and catalog validation checks its shape rather than
+whether an implementation exists. This small example lists the current draft
+entries without probing or enabling any capability:
+
+```rust
+for definition in goya_caprichios::catalog::definitions() {
+    println!("{} [{}]: {}", definition.id, definition.maturity(), definition.summary);
+}
+```
+
+For executable construction APIs, start with a module-specific declaration
+and its `normalize` / `lower_checked` functions. Checked lowering validates
+the target facilities supplied by the caller. It does not discover the host;
+the resulting artifact's maturity and execution boundary still apply.
+
+`Definition::maturity()` reports the catalog entries as `Draft`; they are
+proposals, not implementations. `CapabilityMaturity` provides five
+descriptive levels: `Draft`, `PlanOnly`,
+`ProcessLocal`, `ControlledIntegration`, and `PlatformQualified`. These labels
+do not probe the host or verify evidence. Use `PlatformQualified` only when
+recorded evidence exists for the named platform configuration; current catalog
+and recipe maturity is still documented per module. The maturity enum is a
+vocabulary; it does not yet assign a level to every registered recipe.
+
+The original Network and Storage prototypes remain part of the crate, but do
+not define its whole scope.
 
 The `catalog` module contains 80 versioned draft capability definitions. Each
 records a proposed contract identifier, intent, operations and invariants.
@@ -26,6 +68,19 @@ validator. The stream is not an OS pipe; deadlines do not preempt work; RLE can
 expand data and provides no integrity or authentication guarantee; the CSV
 recipe does not claim general CSV compatibility; the validator checks length
 and membership in an explicit ASCII byte set only.
+
+The `direct_tuning` recipe (`goya.media.tuning.peer_relay.v1`) addresses the
+direct tuning issue: an application scene cannot tune a TV tuner by calling
+the platform's tuner service directly, because that service is privileged and
+denies calls from the application jail. A declaration names a bounded channel
+number and whether only silent previews are permitted; lowering succeeds only
+when the host reports an explicit tuning relay facility (a privileged peer
+service or platform bridge) and never emits a direct privileged call. The
+generated factory constructs a process-local relay that bounds, serializes
+and records tune requests; the host bridge or peer service receiving a
+dispatched request performs the privileged work. The relay does not tune
+anything itself, does not verify that a channel changed, and records denials
+as counted outcomes instead of retrying directly.
 
 `contract_validation` audits draft catalog metadata. The experimental
 `registry` negotiates explicit implemented contract IDs; validation of a
@@ -84,6 +139,28 @@ neural delegate and an Int8 model. The artifacts are
 plan factories only: no model is compiled, no DSP is contacted and no
 inference runs.
 
+The Apple Silicon chipset caprichios apply the same catalog shape to every
+shipped A-series and M-series SoC: `apple_a_caprichio`
+(`goya.hardware.neural_accel.apple_a.v1`) catalogs 26 generations from A4
+(2010) through A20 Pro (2026) in release order — the Neural Engine arrives
+with A11, and TOPS figures are recorded only where Apple published them
+(A13, A12X/A12Z, A18/A18 Pro and A20 Pro have no Apple-published TOPS
+figure); `apple_m_caprichio`
+(`goya.hardware.neural_accel.apple_m.v1`) catalogs 20 chips across the M1,
+M2, M3, M4, M5 and M6 families in tier order, including the M5 Fusion
+generation and the base-only M6. M4 Ultra and M6 Pro/M6 Max are excluded:
+Apple never shipped them, and the catalog never guesses. Each entry
+records only Apple-published facts (CPU configuration, GPU label, Neural
+Engine label, published TOPS in tenths, FP16 acceleration, launch year);
+M1 Ultra's TOPS records Apple's published 22 rather than the 2x-derived
+community figure of 32. A declaration names a chip from the catalog and
+bounds layers, batch and weight bytes; normalization builds a checked
+delegate plan in the `apple_a_runtime`/`apple_m_runtime` modules; lowering
+fails closed unless the host reports a Neural Engine, a Core ML-style
+neural delegate and an FP16 model. The artifacts are plan factories only:
+no model is compiled, no Neural Engine is contacted and no inference
+runs.
+
 `nvidia_accelerator_caprichio`
 (`goya.hardware.gpu_compute.nvidia_cuda.v1`) applies the same catalog shape
 to NVIDIA GPUs: GTX 10/16/20-series (Pascal/Turing) and RTX 30/40-series
@@ -96,6 +173,57 @@ reports a CUDA device, the CUDA runtime API and an Int8-quantized kernel
 graph, and GPUs without Tensor Cores reject Int8 tensor delegation. The
 artifact is a launch-plan factory only: no kernel is compiled and no GPU
 work is launched.
+
+The AMD GPU-compute caprichios apply the same catalog shape to Radeon
+graphics: `amd_gpu_caprichio`
+(`goya.hardware.gpu_compute.amd_gpu.v1`) catalogs 29 discrete SKUs — RX
+5000 through RX 9000 (RDNA 1–4) plus Instinct accelerators (GCN 5.1 and
+CDNA 1–3) — each with published chip, architecture, compute-unit,
+stream-processor, VRAM and Infinity Cache facts. A declaration names a GPU
+from the catalog, selects `GeneralCompute` or `Int8Matrix`, and bounds
+workgroup size, workgroups and per-workgroup local data share. Normalization
+builds a checked `HipLaunchPlan` in `amd_gpu_runtime`; lowering requires a
+reported HIP device and runtime API. `Int8Matrix` additionally requires a
+catalog entry with published matrix throughput. This includes RDNA 3 and
+RDNA 4 Radeon SKUs; RDNA 1/2 and MI50 entries remain ineligible for this
+workload. The RX 9070 entry records 56 compute units (3,584 stream processors)
+per AMD's product specification. `amd_gpu_caprichio::provenance()` returns 11
+source-verified fact records for the reviewed matrix fields and RX 9070 CU
+count; it does not cover the rest of the catalog. The source pages are linked
+in [ROADMAP.md](ROADMAP.md). Artifacts are plan factories only: no kernel is
+compiled and no GPU work is launched.
+
+`amd_apu_gpu_caprichio`
+(`goya.hardware.gpu_compute.amd_apu.v1`) applies the GPU-compute shape to
+the integrated side: the same 21 APU families as the CPU-compute catalog
+(Llano 2011 through Strix Halo 2025), each recording the published
+integrated-GPU architecture and compute-unit range (`None` where AMD
+published no family-level figure), plus a documented AI Accelerator flag
+from RDNA 3 onward. APUs share system memory, so the canonical IR states
+`vram=shared`; there is no dedicated-VRAM fact to guess. A declaration
+names a family from the catalog, selects `GeneralCompute` or `Int8Matrix`,
+and bounds workgroup size, workgroups and local data share. Lowering requires
+a reported HIP device and runtime API; `Int8Matrix` additionally requires a
+family with documented AI Accelerators. The artifact is a launch-plan factory
+only: no kernel is compiled, no iGPU is contacted and nothing proves an APU
+ran work.
+
+`intel_gpu_caprichio`
+(`goya.hardware.gpu_compute.intel_gpu.v1`) applies the same catalog shape
+to Intel graphics: integrated parts from Iris Xe (Xe-LP, Tiger Lake 2020)
+through Arc 130V/140V (Xe2-LPG, Lunar Lake), including UHD Graphics and
+Meteor Lake/Arrow Lake Xe-LPG iGPUs, and discrete cards from Iris Xe MAX
+(DG1) through Arc B570/B580 (Xe2-HPG Battlemage), each with published
+chip, architecture, execution-unit or Xe-core count and VRAM facts
+(iGPUs share system memory and record no VRAM). A declaration names a GPU
+from the catalog and bounds workgroup size, workgroups and per-workgroup
+shared local memory; normalization builds a checked `LevelZeroLaunchPlan`
+in `intel_gpu_runtime`; lowering fails closed unless the host reports a
+Level Zero device, the Level Zero runtime API and an Int8-quantized kernel
+graph, and parts without documented XMX matrix engines (Xe-LP and Xe-LPG
+compute Int8 dot products through DP4a instead) reject Int8 delegation.
+The artifact is a launch-plan factory only: no kernel is compiled and no
+GPU work is launched.
 
 The AMD CPU-compute caprichios apply the same catalog shape to x86-64 CPU
 generations: `amd_desktop_caprichio`
@@ -287,6 +415,9 @@ and canonical IR from the same crate version and inputs. Runtime delivery and
 scheduling are not deterministic. Retries and offline queuing fail normalization.
 
 Run `cargo test --manifest-path crates/goya-caprichios/Cargo.toml`.
+The cross-catalog conformance invariants live in
+`tests/hardware_catalogs.rs`; the maturity grade, gap ledger and SOTA
+roadmap live in [ROADMAP.md](ROADMAP.md).
 Run the controlled-host suite with `cargo test --manifest-path crates/goya-caprichios/Cargo.toml --test fetch_contract -- --ignored` (requires Bun).
 Run the same suite in Chrome with `cargo test -p goya-caprichios --test browser_contract -- --ignored` (requires Chrome and `bank`).
 Run the loopback HTTPS integration with `cargo test -p goya-caprichios --test https_contract -- --ignored` (requires Chrome, OpenSSL, `bank`, Python `websocket-client`, and loopback access).

@@ -1,13 +1,27 @@
-//! Deterministic construction of a small HTTPS GET capability.
+//! Capability catalog, validation, planning, and small deterministic runtimes.
+//!
+//! The crate combines proposed capability contracts with focused utilities
+//! and implementation recipes. A registered contract or successful plan is
+//! not, by itself, evidence that the current host has the required hardware or
+//! runtime. [`CapabilityMaturity`] provides descriptive implementation stages;
+//! it performs no host probing or qualification.
 pub mod accelerator_caprichio;
 pub mod amd_apu_caprichio;
+pub mod amd_apu_gpu_caprichio;
+pub mod amd_apu_gpu_runtime;
 pub mod amd_apu_runtime;
 pub mod amd_desktop_caprichio;
 pub mod amd_desktop_runtime;
 pub mod amd_epyc_caprichio;
 pub mod amd_epyc_runtime;
+pub mod amd_gpu_caprichio;
+pub mod amd_gpu_runtime;
 pub mod amd_threadripper_caprichio;
 pub mod amd_threadripper_runtime;
+pub mod apple_a_caprichio;
+pub mod apple_a_runtime;
+pub mod apple_m_caprichio;
+pub mod apple_m_runtime;
 pub mod apple_pay_caprichio;
 pub mod apple_runtime;
 pub mod apple_watch_accelerator_models;
@@ -32,15 +46,20 @@ pub mod csv_caprichio;
 pub mod data_caprichio;
 pub mod data_runtime;
 pub mod deadline_caprichio;
+pub mod direct_tuning_caprichio;
+pub mod direct_tuning_runtime;
 pub mod exynos_accelerator_caprichio;
 pub mod exynos_runtime;
 pub mod face_id_caprichio;
 pub mod filesystem_caprichio;
 pub mod google_pay_caprichio;
+pub mod gssh6_caprichio;
 pub mod http_caprichio;
 pub mod input_validation_caprichio;
 pub mod intel_desktop_caprichio;
 pub mod intel_desktop_runtime;
+pub mod intel_gpu_caprichio;
+pub mod intel_gpu_runtime;
 pub mod intel_mobile_caprichio;
 pub mod intel_mobile_runtime;
 pub mod intel_xeon_caprichio;
@@ -75,12 +94,15 @@ pub mod state_persistence;
 pub mod x_sso_caprichio;
 pub mod storage;
 pub mod stream_caprichio;
+pub mod support_maturity;
 pub mod tensor_accelerator_caprichio;
 pub mod tensor_runtime;
 pub mod touch_id_caprichio;
 pub mod webos_engine_caprichio;
 pub mod webos_tv_models;
 pub mod windows_hello_caprichio;
+
+pub use support_maturity::CapabilityMaturity;
 
 /// Exact policy entries a target compiler has implemented. A match includes
 /// the feature, rule kind, and ordered option list; a feature-only match is
