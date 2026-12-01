@@ -5,6 +5,8 @@
 //!   cancellation or terminal completion; saturation is `RESOURCE_EXHAUSTED`.
 //! - Request IDs deduplicate within bounded retention; duplicate submission
 //!   of a live request returns its current status rather than double-queueing.
+//!   An id already in the consumed ring is refused (`PEER_LOST`) and is not
+//!   re-queued. Cancelling a queued id does not write it into that ring.
 //! - Deadlines are remaining durations enforced by the backend (never peer
 //!   wall-clock); expiry is `DEADLINE_EXCEEDED`.
 //! - Cancellation is asynchronous and terminal: `CANCELLED`, and the queue
@@ -60,7 +62,8 @@ impl Ledger {
     /// Admit a request. Reserves a queue slot atomically on success.
     /// Typed rejections: RESOURCE_EXHAUSTED (queue full), MODEL_MISSING
     /// (unregistered digest), INVALID_TENSOR (payload/descriptor mismatch,
-    /// checked before admission), DEADLINE_EXCEEDED (zero deadline).
+    /// checked before admission), DEADLINE_EXCEEDED (zero deadline),
+    /// PEER_LOST (request id already consumed).
     pub fn submit(&mut self, req: Request) -> Result<Status, TypedError> {
         if req.deadline_ms == 0 {
             return Err(TypedError::DeadlineExceeded);
@@ -71,6 +74,11 @@ impl Ledger {
                 Entry::Queued(_) => Status::Pending,
                 Entry::Finished(s, _) => s.clone(),
             });
+        }
+        // One-shot admission: polled or retired ids stay consumed until the
+        // ring drops them. Do not enqueue a second execution.
+        if self.consumed.contains(&req.request_id) {
+            return Err(TypedError::PeerLost);
         }
         for t in &req.inputs {
             t.desc.validate(t.data.len())?;
@@ -185,6 +193,20 @@ impl Ledger {
             Err(TypedError::InvalidTensor {
                 reason: format!("unknown request id {request_id}"),
             })
+        }
+    }
+
+    /// Drop every queued and finished request into the consumed ring and
+    /// remove those entries. Registered model digests stay. The ring uses
+    /// the same bound as retention eviction: length above
+    /// `retention_capacity * 2` drops from the front.
+    pub fn retire(&mut self) {
+        let ids: Vec<u64> = self.entries.drain(..).map(|(id, _)| id).collect();
+        for id in ids {
+            self.consumed.push(id);
+            if self.consumed.len() > self.retention_capacity * 2 {
+                self.consumed.remove(0);
+            }
         }
     }
 
@@ -328,5 +350,44 @@ mod tests {
             .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
             .collect();
         assert_eq!(got, vec![19.0, 22.0, 43.0, 50.0]);
+    }
+
+    /// Polled ids are consumed: a later submit is PEER_LOST and does not
+    /// take a queue slot.
+    #[test]
+    fn submit_after_poll_of_same_id_is_peer_lost() {
+        let mut l = Ledger::new(2, 8);
+        l.register_model(digest(9));
+        l.submit(request(1, 9, 100)).unwrap();
+        l.run_one(0);
+        let (status, _) = l.poll(1).unwrap();
+        assert_eq!(status, Status::Completed);
+        // Live neighbour: an accidental enqueue would change depth.
+        l.submit(request(2, 9, 100)).unwrap();
+        let depth = l.queue_depth();
+        assert_eq!(l.submit(request(1, 9, 100)), Err(TypedError::PeerLost));
+        assert_eq!(l.queue_depth(), depth);
+    }
+
+    /// Retire moves queued and finished ids into the consumed ring.
+    /// `run_one` must not execute a job that was retired.
+    #[test]
+    fn retire_then_poll_is_peer_lost_and_run_one_skips_job() {
+        let mut l = Ledger::new(2, 8);
+        l.register_model(digest(9));
+        l.submit(request(1, 9, 100)).unwrap();
+        l.run_one(0); // finished, still retained
+        l.submit(request(2, 9, 100)).unwrap(); // queued
+        assert_eq!(l.queue_depth(), 1);
+        l.retire();
+        assert!(matches!(l.poll(1), Err(TypedError::PeerLost)));
+        assert!(matches!(l.poll(2), Err(TypedError::PeerLost)));
+        assert_eq!(l.run_one(0), None);
+        assert_eq!(l.queue_depth(), 0);
+        // Model digests stay; a fresh id still admits and runs.
+        assert_eq!(l.submit(request(3, 9, 100)), Ok(Status::Pending));
+        assert_eq!(l.run_one(0), Some(3));
+        assert_eq!(l.submit(request(1, 9, 100)), Err(TypedError::PeerLost));
+        assert_eq!(l.submit(request(2, 9, 100)), Err(TypedError::PeerLost));
     }
 }

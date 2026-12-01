@@ -4,6 +4,8 @@
 //! wire fields or changes to the frozen contract. The defaults cap the model
 //! registry at 16, pending jobs and retained results at 8 each, estimated
 //! per-job tensor memory at 8 MiB, and scalar work at 16 Mi operations.
+//! Recovery advances a local generation, discards queued work without running
+//! it, and drops retained completions while keeping registered models.
 
 use crate::graph::Graph;
 use crate::package::ModelPackage;
@@ -40,6 +42,10 @@ pub struct Completion {
     pub result: Result<TensorData, TypedError>,
     pub queue_time: Duration,
     pub execution_time: Duration,
+    /// Generation observed by `submit`, not the generation at completion.
+    pub generation: u64,
+    /// `graph.payload_bytes()` captured before the job was queued.
+    pub memory_charge_bytes: u64,
 }
 
 struct Job {
@@ -48,6 +54,8 @@ struct Job {
     inputs: Vec<TensorData>,
     submitted_at: Instant,
     deadline: Instant,
+    generation: u64,
+    memory_charge_bytes: u64,
 }
 
 enum RegisteredModel {
@@ -87,6 +95,7 @@ pub struct Runtime {
     pending: VecDeque<Job>,
     completed: VecDeque<(u64, Completion)>,
     next_id: Option<u64>,
+    generation: u64,
 }
 
 impl Runtime {
@@ -97,7 +106,13 @@ impl Runtime {
             pending: VecDeque::new(),
             completed: VecDeque::new(),
             next_id: Some(1),
+            generation: 1,
         }
+    }
+
+    /// Generation stamped onto jobs at `submit`. Starts at 1.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub fn register(&mut self, graph: Graph) -> Result<[u8; 32], TypedError> {
@@ -181,6 +196,8 @@ impl Runtime {
             inputs,
             submitted_at,
             deadline,
+            generation: self.generation,
+            memory_charge_bytes: payload,
         });
         Ok(id)
     }
@@ -213,6 +230,8 @@ impl Runtime {
                 result,
                 queue_time,
                 execution_time: execution_started.elapsed(),
+                generation: job.generation,
+                memory_charge_bytes: job.memory_charge_bytes,
             },
         );
         Some(id)
@@ -240,6 +259,8 @@ impl Runtime {
                     result: Err(TypedError::Cancelled),
                     queue_time: job.submitted_at.elapsed(),
                     execution_time: Duration::ZERO,
+                    generation: job.generation,
+                    memory_charge_bytes: job.memory_charge_bytes,
                 },
             );
             return Ok(());
@@ -248,6 +269,16 @@ impl Runtime {
             return Ok(());
         }
         Err(TypedError::PeerLost)
+    }
+
+    /// Advance the generation and drop every pending job and retained completion.
+    ///
+    /// Pending jobs are not executed. The model registry stays, and the next
+    /// request id is not rewound.
+    pub fn recover(&mut self) {
+        self.generation += 1;
+        self.pending.clear();
+        self.completed.clear();
     }
 
     fn retain(&mut self, id: u64, completion: Completion) {
@@ -479,5 +510,94 @@ mod tests {
         assert!(runtime.poll(2).unwrap().is_some());
         assert_eq!(runtime.poll(2), Err(TypedError::PeerLost));
         assert!(runtime.poll(3).unwrap().is_some());
+    }
+
+    #[test]
+    fn completion_reports_submit_generation_and_payload_charge() {
+        let mut runtime = Runtime::new(limits());
+        assert_eq!(runtime.generation(), 1);
+        let model = graph();
+        let payload = model.payload_bytes();
+        let digest = runtime.register(model).unwrap();
+        let id = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(runtime.run_one(), Some(id));
+        let completion = runtime.poll(id).unwrap().unwrap();
+        assert_eq!(completion.generation, 1);
+        assert_eq!(completion.memory_charge_bytes, payload);
+        assert!(completion.result.is_ok());
+    }
+
+    #[test]
+    fn recover_before_run_one_drops_pending_job() {
+        let mut runtime = Runtime::new(limits());
+        let digest = runtime.register(graph()).unwrap();
+        let id = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        runtime.recover();
+        assert_eq!(runtime.generation(), 2);
+        assert_eq!(runtime.run_one(), None);
+        assert_eq!(runtime.poll(id), Err(TypedError::PeerLost));
+        assert_eq!(runtime.poll(99), Err(TypedError::PeerLost));
+    }
+
+    #[test]
+    fn recover_after_run_one_drops_unpolled_completion() {
+        let mut runtime = Runtime::new(limits());
+        let digest = runtime.register(graph()).unwrap();
+        let id = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(runtime.run_one(), Some(id));
+        runtime.recover();
+        assert_eq!(runtime.poll(id), Err(TypedError::PeerLost));
+    }
+
+    #[test]
+    fn submit_after_recover_uses_next_id_and_generation() {
+        let mut runtime = Runtime::new(limits());
+        let digest = runtime.register(graph()).unwrap();
+        let first = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(first, 1);
+        runtime.recover();
+        let second = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(second, 2);
+        assert_eq!(runtime.generation(), 2);
+        assert_eq!(runtime.run_one(), Some(second));
+        let completion = runtime.poll(second).unwrap().unwrap();
+        assert_eq!(completion.generation, 2);
+        assert!(completion.result.is_ok());
+    }
+
+    #[test]
+    fn registered_models_still_execute_after_recover() {
+        let mut runtime = Runtime::new(limits());
+        let digest = runtime.register(graph()).unwrap();
+        let dropped = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        runtime.recover();
+        assert_eq!(runtime.poll(dropped), Err(TypedError::PeerLost));
+        let id = runtime
+            .submit(digest, inputs(), Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(id, 2);
+        assert_eq!(runtime.run_one(), Some(id));
+        let completion = runtime.poll(id).unwrap().unwrap();
+        assert_eq!(completion.generation, 2);
+        let got: Vec<f32> = completion
+            .result
+            .unwrap()
+            .data
+            .chunks_exact(4)
+            .map(|bytes| f32::from_le_bytes(bytes.try_into().unwrap()))
+            .collect();
+        assert_eq!(got, vec![4.0, 6.0]);
     }
 }

@@ -2065,6 +2065,7 @@ version = "0.1.8"
 name = "goya-resolver"
 version = "0.1.8"
 dependencies = [
+ "goya-caprichios",
  "goya-escene",
  "goya-executable",
  "goya-lang",

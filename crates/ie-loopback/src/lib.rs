@@ -102,10 +102,13 @@ impl Provider {
     }
 
     /// Revoke the provider identity entirely (credential compromise,
-    /// IE-M01): epoch bump invalidates every outstanding lease.
+    /// IE-M01): epoch bump invalidates every outstanding lease, and
+    /// admitted request ids are retired so they cannot be polled or
+    /// resubmitted. Registered models stay.
     pub fn revoke(&mut self) {
         self.epoch += 1;
         self.active_leases.clear();
+        self.ledger.retire();
     }
 
     /// Drop one lease (e.g. released by its owner or revoked by pairing).
@@ -271,5 +274,39 @@ mod tests {
         let mut req2 = matmul_request(2);
         req2.lease_id = fresh.lease_id;
         assert_eq!(p.submit(&fresh, req2), Ok(Status::Pending));
+    }
+
+    /// Revoke retires a completed id (`PEER_LOST` on poll and on resubmit).
+    /// A new lease still runs a fresh id against the same registered model.
+    #[test]
+    fn revoke_retires_completed_id_and_new_lease_runs_fresh_id() {
+        let mut p = Provider::new("ie://peer/esp0/0", 4, 8);
+        p.register_model(MODEL);
+        let lease = p.acquire_lease(10_000).unwrap();
+        let mut req = matmul_request(1);
+        req.lease_id = lease.lease_id;
+        assert_eq!(p.submit(&lease, req), Ok(Status::Pending));
+        assert_eq!(p.run_pending(), Some(1));
+        p.revoke();
+        assert!(matches!(p.poll(1), Err(TypedError::PeerLost)));
+
+        let fresh = p.acquire_lease(10_000).unwrap();
+        assert_eq!(fresh.epoch, 2);
+        let mut again = matmul_request(1);
+        again.lease_id = fresh.lease_id;
+        assert_eq!(p.submit(&fresh, again), Err(TypedError::PeerLost));
+
+        let mut req2 = matmul_request(2);
+        req2.lease_id = fresh.lease_id;
+        assert_eq!(p.submit(&fresh, req2), Ok(Status::Pending));
+        assert_eq!(p.run_pending(), Some(2));
+        let (status, out) = p.poll(2).unwrap();
+        assert_eq!(status, Status::Completed);
+        let got: Vec<f32> = out[0]
+            .data
+            .chunks_exact(4)
+            .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+            .collect();
+        assert_eq!(got, vec![19.0, 22.0, 43.0, 50.0]);
     }
 }
