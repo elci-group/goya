@@ -310,9 +310,11 @@ fn build(invocation: Invocation) -> Run {
         Ok(lowered) => lowered,
         // Not the one-counter subset: build it as a general scene app.
         Err(_)
-            if goya_lang::handoff::admit_v4(&scene).is_ok()
-                || goya_lang::handoff::admit_v4_live(&scene).is_ok() =>
+            if scene_build::admit_scene(&scene).is_ok() =>
         {
+            if let Err(fault) = gate_target(&invocation) {
+                return fault_run(&invocation, fault);
+            }
             let desktop = match resolve_desktop_build(&invocation) {
                 Ok(d) => d.map(|d| d.report),
                 Err(fault) => return fault_run(&invocation, fault),

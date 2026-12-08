@@ -35,6 +35,9 @@ pub enum TransitionError {
     RequestResultMismatch,
     BridgeRejected(String),
     VmRejected(String),
+    /// GSSH/7: the interaction carries only scoped C logic (`pure: absent`).
+    /// A pure D1 target cannot run it and must refuse the scene.
+    PureLogicAbsent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -248,7 +251,7 @@ pub(crate) fn validate_interactions_with_origin(
 ) -> Result<(), (usize, TransitionError)> {
     let triggers = validate_bindings_with_origin(scene)?;
     for (index, interaction) in scene.interactions.iter().enumerate() {
-        if interaction.class == InteractionClass::D1 {
+        if interaction.class == InteractionClass::D1 && !pure_absent(interaction) {
             if let Err(error) = compile_one(interaction) {
                 return Err((index, error));
             }
@@ -313,7 +316,17 @@ fn collect_buttons(
     }
 }
 
+/// True when a GSSH/7 interaction has no pure logic set.
+fn pure_absent(i: &InteractionDecl) -> bool {
+    i.scoped
+        .as_ref()
+        .is_some_and(|s| s.pure == crate::scene::PureLogic::Absent)
+}
+
 fn compile_one(i: &InteractionDecl) -> Result<D1Program, TransitionError> {
+    if pure_absent(i) {
+        return Err(TransitionError::PureLogicAbsent);
+    }
     if i.class != InteractionClass::D1
         || !i.declared_effects.is_empty()
         || !i.requests.is_empty()

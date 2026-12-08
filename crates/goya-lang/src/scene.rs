@@ -800,6 +800,42 @@ pub struct InteractionDecl {
     pub state_writes: Vec<TypedKey>,
     pub inputs: Vec<TypedKey>,
     pub assignments: Vec<StateAssignment>,
+    /// GSSH/7 (decision D21, Candidate): an optional scoped C logic set
+    /// beside the pure `set` statements. `None` in every earlier profile.
+    pub scoped: Option<ScopedLogicDecl>,
+}
+
+/// Whether an interaction that carries scoped logic also carries pure logic
+/// (GSSH/7, decision D21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PureLogic {
+    /// The `set` statements are a pure logic set with the same outcome as
+    /// the scoped unit for every state and input.
+    Equivalent,
+    /// No pure logic set exists; the interaction has no `set` statements
+    /// and a target that cannot use scoped C must refuse it.
+    Absent,
+}
+
+/// A scoped C logic set (GSSH/7, decision D21, Candidate).
+///
+/// The unit is a separate file beside the scene. It sees only the
+/// interaction's declared state and inputs, through the GY-SCOPED-C/0
+/// calling convention in `docs/gssh/GSSH-7.md`, and it may not call,
+/// include or store anything else. The scene names it; a target compiler
+/// loads it, checks `sha256`, and selects a logic set for its platform
+/// ([`crate::logic_set::select`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScopedLogicDecl {
+    /// Path of the C unit, relative to the scene file.
+    pub unit: String,
+    /// The unit's entry function.
+    pub entry: String,
+    /// Lowercase hex SHA-256 of the unit's exact bytes.
+    pub sha256: String,
+    pub pure: PureLogic,
+    /// Source range of the whole `scoped c { ... }` block.
+    pub range: crate::parser::SourceRange,
 }
 
 impl Scene {

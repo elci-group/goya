@@ -414,6 +414,30 @@ Specification: [`docs/gssh/GSSH-2.md`](gssh/GSSH-2.md); decisions:
   fixtures, accept fixtures, token and byte mutation sweeps under all three
   profiles) and `tests/proportional_migration.rs`.
 
+## GSSH/7 — Scoped logic sets (`crates/goya-lang`)
+
+Status: Candidate, 2026-12-02, from owner decisions D20 (C `int` widens
+to the scene integer) and D21 (Vatican produces pure and scoped C logic,
+and each compiler uses the set that fits its target). Specification:
+[`docs/gssh/GSSH-7.md`](gssh/GSSH-7.md).
+
+- `handoff::admit_v7` / `parse_strict_gssh7`, and the `-live` pair: GSSH/4
+  (or GSSH/4-live) plus `scoped c { unit; entry; sha256; pure: equivalent |
+  absent; }` in an `@interaction`. Earlier profiles and `parse()` refuse it
+  (`GY-E1026`); an invalid block is `GY-E1027`.
+- `goya_lang::select_logic_set(decl, TargetLogic)`: chooses pure or scoped C
+  from a fixed per-platform table, or refuses with `GY-E1028`.
+  `verify_scoped_unit` checks a unit's SHA-256 (`GY-E1029`).
+  `compile_d1_interactions` refuses a `pure: absent` interaction with
+  `TransitionError::PureLogicAbsent`.
+- Units implement GY-SCOPED-C/0: self-contained C99, `int64_t`/`uint8_t`
+  keys, checked arithmetic, return 0/1/2, scratch-copy commit.
+- Producer: `crates/goya-vatican` (C → GSSH/7-live scene + units;
+  [VATICAN-0](vatican/VATICAN-0.md) §10).
+- Conformance: `crates/goya-lang/src/logic_set.rs` tests and
+  `crates/goya-vatican/tests/reconstruct.rs` (admission, selection, strict
+  C99 compile, scope re-extraction, D1-vs-C differential).
+
 ## GY-INTENT/1-draft — Quitasol intent declarations (`crates/goya-lang` + `crates/quitasol-semantic`)
 
 Status: **draft/experimental — proposed, not ratified**. The shape may change;
@@ -1325,8 +1349,14 @@ the full extraction → assessment → report flow as one API and one CLI.
   assessment, deficit-report derivation, in that order; `disparate` CLI
   (`disparate run <app-root> <output-prefix> [map.json]`) emitting canonical
   `<prefix>.fair.json`, `<prefix>.assessed.fair.json`, `<prefix>.deficit.json`.
+  The C path is `Pipeline::c_map()` plus `Pipeline::run_c(root, options)`.
+  Its CLI is `disparate run-c <app-root> <output-prefix> [--map map.json]
+  [--clang <path>] [--compile-db <path>] [-- <clang flags>]`, with the same stages and the same
+  output names. By default it assesses against
+  `crates/goya-disparate-c/capability-map-c-v1.json`.
 - **Consumes**: `goya-fair` (GY-FAIR/2), `goya-disparate-electron`
-  (GY-DISP-001), `goya-disparate-coverage` (GY-COVERAGE/1). The capability map
+  (GY-DISP-001), `goya-disparate-c` (Vatican C extraction),
+  `goya-disparate-coverage` (GY-COVERAGE/1). The capability map
   is passed through unchanged; the orchestrator adds no assessment policy.
 - **Invariants**: deterministic — identical inputs and map yield
   byte-identical canonical output; foreign code is never executed; no LLM

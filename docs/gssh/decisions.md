@@ -580,3 +580,51 @@ catalog-backed families, checked by test; (6) recorded negotiation
 benchmarks in BENCHMARKS.md. A family that loses a property is
 resolution-ineligible until it recovers; the oracle, not a document,
 decides.
+
+## D20 — C `int` widens to the scene integer (Vatican)
+
+**Decision** (project owner, 2 December 2026). "As overflow isn't a
+desirable outcome in most instances we can allow vatican to convert 32-bit
+int to i64."
+
+C `int` is 32-bit, and signed overflow is undefined behaviour. The scene's
+integer is 64-bit, and D1 adds with `checked_add`, refusing the transition
+on overflow. Vatican maps a C `int` to the scene integer without a range
+proof. Where the source's arithmetic is defined, the widened result is
+identical. Where it overflows 32 bits, the widened result is the
+mathematically correct value until 64 bits, and a refused transition
+after that.
+
+Scope: `int`, and `bool` (which maps to the scene bool). `unsigned` types
+wrap by definition, so widening would change their meaning, and they are
+not covered. `long` and the other types are not covered either.
+
+Effects:
+* the FAIR/2 register gains `MAPPED_TO_SCENE_STATE`;
+* the C capability map maps `state_store` of type `int`, `bool` or `_Bool`
+  to it;
+* the proposed `SCALAR_RANGE_UNPROVEN` is withdrawn
+  (`docs/vatican/coverage-c-proposal.md` P1).
+
+## D21 — Pure and scoped C logic sets (GSSH/7)
+
+**Decision** (project owner, 2 December 2026). "Allow Vatican to produce
+both pure c-less logic, and scoped c - with downstream compilers using the
+appropriate logic set for the target."
+
+An interaction may carry a scoped C unit beside its pure D1 `set`
+statements (`pure: equivalent`), or instead of them (`pure: absent`).
+Each target compiler selects a set using a fixed table: pure where there
+is no C toolchain, and either set where there is one, with pure the
+default.
+
+This is a narrow, owner-made exception to "apps are .gscene only". Scoped
+C is generated, not hand-authored. Its scope is the interaction's declared
+state and inputs, and the scene pins its SHA-256.
+
+Syntax, admission (`GY-E1026`, `GY-E1027`), selection (`GY-E1028`), unit
+verification (`GY-E1029`) and the GY-SCOPED-C/0 calling convention are in
+[GSSH/7](GSSH-7.md), approved by the owner on 2 December 2026
+("Approve and continue" after VATICAN-0 §11). Its platform table remains
+fixed: browser and webOS do not admit scoped C. The register gains
+`MAPPED_TO_SCOPED_C_LOGIC` for functions in the scoped subset.

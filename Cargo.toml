@@ -4,6 +4,7 @@ members = [
     "crates/goya-resolver",
     "crates/goya-viuda",
     "crates/goya-scene-runtime",
+    "crates/goya-scoped-runtime",
     "crates/goya-manuscrito",
     "crates/goya-caprichios",
     "crates/nevada",
@@ -77,6 +78,8 @@ members = [
     "crates/nino",
     "crates/goya-fair",
     "crates/goya-disparate-electron",
+    "crates/goya-disparate-c",
+    "crates/goya-vatican",
     "crates/goya-css-syntax",
     "crates/goya-html-tokenizer",
     "crates/goya-document",
@@ -189,6 +192,7 @@ ie-loopback = { path = "crates/ie-loopback" }
 ie-gate = { path = "crates/ie-gate" }
 ie-uds = { path = "crates/ie-uds" }
 goya-disparate-electron = { path = "crates/goya-disparate-electron" }
+goya-disparate-c = { path = "crates/goya-disparate-c" }
 goya-disparate-coverage = { path = "crates/goya-disparate-coverage" }
 goya-disparate-replay = { path = "crates/goya-disparate-replay" }
 goya-disparates = { path = "crates/goya-disparates" }

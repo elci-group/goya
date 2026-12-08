@@ -18,6 +18,7 @@ pub mod graphic;
 pub mod handoff;
 mod hotswap;
 pub mod intents;
+pub mod logic_set;
 mod lexer;
 mod lowering;
 mod parser;
@@ -42,7 +43,8 @@ pub use lowering::{lower, LowerError, Lowered, NodeKey, NodeRecord, NodeTable, R
 pub use parser::{
     extended_live_construct, extended_live_constructs, parse, parse_strict, parse_strict_gssh2, parse_strict_gssh3,
     parse_strict_gssh3_live, parse_strict_gssh4, parse_strict_gssh4_live, parse_strict_gssh5,
-    parse_strict_gssh5_live, parse_with_source_map, AppsDecl, Declarations, DesktopDecl, InputBinding,
+    parse_strict_gssh5_live, parse_strict_gssh7, parse_strict_gssh7_live,
+    parse_with_source_map, AppsDecl, Declarations, DesktopDecl, InputBinding,
     KeyUse, LinkDecl, LinkSlot, Migration, MigrationRule, ParseError, ParsedScene,
     PlatformException, PlatformUse, SourceEntry, SourceRange, StateDecl, StateLifetime,
     StrictParseError, LINK_ROLES, MAX_ANIMATION_PERIOD_S, MAX_APPEAR_FRACTION, MAX_APPEAR_S,
@@ -56,7 +58,11 @@ pub use scene::{
 };
 pub use scene::{
     EffectRequestDecl, EffectValueType, InteractionClass, InteractionDecl, InteractionExpr,
-    InteractionType, InteractionValue, StateAssignment, TypedKey,
+    InteractionType, InteractionValue, PureLogic, ScopedLogicDecl, StateAssignment, TypedKey,
+};
+pub use logic_set::{
+    platform_admits_scoped_c, select as select_logic_set, verify_unit as verify_scoped_unit,
+    LogicSet, LogicSetRefusal, Preference, TargetLogic, SCOPED_C_ABI,
 };
 pub use scene::{
     SpatialContent, SpatialDomain, SpatialFallback, SpatialFidelity, SpatialInteraction,

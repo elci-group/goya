@@ -6,6 +6,8 @@
 //! * `--exercise KEYS [--size WxH]`: run the key script headless and print
 //!   the state, the last D9 announcement and any errors as JSON;
 //! * `--tree`: print the accessibility tree's buttons and labels.
+//! * `--input ID=TEXT` (repeatable): set a bound field before a headless
+//!   script or launch. Bad typed values refuse their transition atomically.
 //!
 //! Keys: `L R U D` arrows, `O` activate (Enter), `0`–`9` digits.
 //! Exit 0 on success, 1 on usage, 5 on runtime failure.
@@ -58,13 +60,26 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let spec: &SceneSpec = &SCENE_SPEC;
     let (w, h) = size(&args);
-    let mut scene = match Scene::new(spec, w, h) {
+    let mut scene = match Scene::new_with_scoped(spec, w, h, embedded_scoped()) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("emperor scene: {e}");
             return ExitCode::from(5);
         }
     };
+    for (i, value) in args.iter().enumerate() {
+        if value != "--input" {
+            continue;
+        }
+        let Some((id, text)) = args.get(i + 1).and_then(|v| v.split_once('=')) else {
+            eprintln!("emperor scene: --input requires ID=TEXT");
+            return ExitCode::from(1);
+        };
+        if let Err(e) = scene.set_input_text(id, text) {
+            eprintln!("emperor scene: {e}");
+            return ExitCode::from(1);
+        }
+    }
     if let Some(keys) = arg(&args, "--exercise") {
         script(&mut scene, keys);
         let state: Vec<String> = scene

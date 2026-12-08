@@ -12,6 +12,7 @@ pub mod escene;
 pub mod lower;
 pub mod orchestrate;
 pub mod stage;
+mod scoped_build;
 pub mod target;
 
 /// Directive that defined this compiler's obligations.

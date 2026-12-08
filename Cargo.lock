@@ -1312,6 +1312,7 @@ dependencies = [
  "goya-parity",
  "goya-runtime",
  "goya-scene-runtime",
+ "goya-scoped-runtime",
  "goya-wayland",
  "serde",
  "serde_json",
@@ -2116,6 +2117,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "goya-disparate-c"
+version = "0.1.8"
+dependencies = [
+ "goya-fair",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "goya-disparate-coverage"
 version = "0.1.8"
 dependencies = [
@@ -2155,6 +2166,7 @@ dependencies = [
 name = "goya-disparates"
 version = "0.1.8"
 dependencies = [
+ "goya-disparate-c",
  "goya-disparate-coverage",
  "goya-disparate-electron",
  "goya-fair",
@@ -2487,6 +2499,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "goya-scoped-runtime"
+version = "0.1.8"
+dependencies = [
+ "goya-executable",
+ "goya-lang",
+ "goya-scene-runtime",
+]
+
+[[package]]
 name = "goya-sdk"
 version = "0.1.8"
 dependencies = [
@@ -2548,6 +2569,21 @@ dependencies = [
 [[package]]
 name = "goya-tov"
 version = "0.1.8"
+
+[[package]]
+name = "goya-vatican"
+version = "0.1.8"
+dependencies = [
+ "goya-disparate-c",
+ "goya-executable",
+ "goya-fair",
+ "goya-graphics-ir",
+ "goya-gva",
+ "goya-gvi",
+ "goya-lang",
+ "goya-scene-graphics",
+ "sha2",
+]
 
 [[package]]
 name = "goya-vee"

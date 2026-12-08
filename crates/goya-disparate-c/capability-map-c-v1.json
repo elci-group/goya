@@ -1,0 +1,111 @@
+{
+  "version": "1",
+  "rules": [
+    {
+      "kind": "state_store",
+      "semantics": {
+        "type": "int"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_SCENE_STATE",
+      "goya_evidence": "GSSH/2 @state declarations (session lifetime); D1 VM i64 checked arithmetic (crates/goya-executable/src/d1_vm.rs); owner decision D20",
+      "detail": "a C int widens to the 64-bit scene integer: overflow is checked at 64 bits instead of undefined at 32"
+    },
+    {
+      "kind": "state_store",
+      "semantics": {
+        "type": "bool"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_SCENE_STATE",
+      "goya_evidence": "GSSH/2 @state declarations (session lifetime); D1 VM i64 checked arithmetic (crates/goya-executable/src/d1_vm.rs); owner decision D20",
+      "detail": "a C bool maps to a scene bool"
+    },
+    {
+      "kind": "state_store",
+      "semantics": {
+        "type": "_Bool"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_SCENE_STATE",
+      "goya_evidence": "GSSH/2 @state declarations (session lifetime); D1 VM i64 checked arithmetic (crates/goya-executable/src/d1_vm.rs); owner decision D20",
+      "detail": "a C bool maps to a scene bool"
+    },
+    {
+      "kind": "logic_unit",
+      "semantics": {
+        "picture": "draw_switch"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_SCENE_DECLARATION",
+      "goya_evidence": "@graphic / @draw (goya_lang::graphic; GSSH/4-live); GY-GVI/0 via goya-scene-graphics",
+      "detail": "a function whose whole body is a switch on one int parameter, each case only literal draw calls, is a finite picture: a @graphic with one state per case, drawn by @draw rules over scene state"
+    },
+    {
+      "kind": "logic_unit",
+      "semantics": {
+        "body": "d1"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_ACTION_DECLARATION",
+      "goya_evidence": "GSSH/2 @interaction class D1 (set statements); crates/goya-lang transition compiler",
+      "detail": "straight-line assignments to state whose values are literals, parameters, state and left-nested +, with no state read after it is written; parameters become interaction inputs"
+    },
+    {
+      "kind": "logic_unit",
+      "semantics": {
+        "body": "scoped"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_SCOPED_C_LOGIC",
+      "goya_evidence": "GSSH/7 scoped c blocks (docs/gssh/GSSH-7.md, crates/goya-lang logic_set); owner decision D21",
+      "detail": "the body is inside the scoped-C subset; it becomes a GY-SCOPED-C/0 unit with int widened to int64_t and every operation checked, and a target that cannot compile C refuses the interaction"
+    },
+    {
+      "kind": "component",
+      "semantics": {
+        "framework": "raygui"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_SCENE_DECLARATION",
+      "goya_evidence": "GY-LANG/1 scene syntax; GSSH/4-live @button and @input (crates/sash/fixtures/interactive-live.gscene)",
+      "detail": "a raygui widget call maps to a scene node declaration; the widget's per-frame state (for example GuiValueBox edit mode) and its absolute pixel rectangle are not carried, and the rectangle must become parent-relative against the window extent"
+    },
+    {
+      "kind": "window_lifecycle",
+      "semantics": {
+        "framework": "raylib"
+      },
+      "status": "representable",
+      "reason": "MAPPED_TO_NATIVE_WINDOW_HOST",
+      "goya_evidence": "GY-WAYLAND/1; goya-window-management; Sash (Windows) and Emperor parity programme",
+      "detail": "window creation maps to the native windowing host; the immediate-mode frame loop (BeginDrawing, EndDrawing, SetTargetFPS, WindowShouldClose) dissolves into the retained scene runtime, so frame pacing is not preserved"
+    },
+    {
+      "kind": "filesystem_operation",
+      "semantics": {},
+      "status": "undetermined",
+      "reason": "PERSISTENCE_CAPABILITY_UNRESOLVED",
+      "goya_evidence": "no filesystem-access contract exists in the register (checked 2026-12-02); GSSH/2 durable state covers scene state, not files",
+      "detail": "C file access (libc stdio/POSIX, raylib Load*/Save*) has no declared Goya equivalent; mapping requires a scoping and authority decision first"
+    },
+    {
+      "kind": "child_process",
+      "semantics": {},
+      "status": "unrepresentable",
+      "reason": "NO_GOYA_CAPABILITY_CHILD_PROCESS",
+      "goya_evidence": "no process-spawn capability exists in the register (checked 2026-12-02)",
+      "detail": "Goya provides no child-process model; system, popen, fork and exec are blocked"
+    },
+    {
+      "kind": "os_api_call",
+      "semantics": {
+        "framework": "libc"
+      },
+      "status": "unrepresentable",
+      "reason": "NO_GOYA_CAPABILITY_PROCESS_ENVIRONMENT",
+      "goya_evidence": "Vatican coverage proposal P2, owner approved 2026-12-02; no environment or runtime-code-loading capability in the register",
+      "detail": "libc environment access and runtime code loading have no Goya equivalent; foreign calls are recorded but never executed"
+    }
+  ]
+}

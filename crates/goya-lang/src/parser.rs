@@ -7,11 +7,11 @@ use crate::scene::{
     Anchor, CellKind, ChromaticCandidate, ChromaticsDecl, Condition, ConditionOp,
     EffectRequestDecl, EffectValueType, GestureDecision, GesturePolicy, Iden, IntentCategory,
     IntentDecl, InteractionClass, InteractionDecl, InteractionExpr, InteractionType,
-    InteractionValue, Phrasing, Scene, SceneCell, SpatialContent, SpatialDomain, SpatialFallback,
-    SpatialFidelity, SpatialInteraction, SpatialLifecycle, SpatialModel, SpatialMovement,
-    SpatialObservation, SpatialRendering, SpatialRenderingPolicy, SpatialSimulation,
-    SpatialStrategy, SpatialViewport, StateAssignment, TransportClass, TypedKey, TypedSlot, Vec3,
-    MAX_PHRASE_TEXT_BYTES,
+    InteractionValue, Phrasing, PureLogic, Scene, SceneCell, ScopedLogicDecl, SpatialContent,
+    SpatialDomain, SpatialFallback, SpatialFidelity, SpatialInteraction, SpatialLifecycle,
+    SpatialModel, SpatialMovement, SpatialObservation, SpatialRendering, SpatialRenderingPolicy,
+    SpatialSimulation, SpatialStrategy, SpatialViewport, StateAssignment, TransportClass, TypedKey,
+    TypedSlot, Vec3, MAX_PHRASE_TEXT_BYTES,
 };
 use goya_chromatics::{Risk, Stability, Strategy};
 use goya_determinism::EffectKind;
@@ -444,6 +444,8 @@ impl fmt::Display for StrictParseError {
             "GY-E1020" => "chromatics declaration requires chromatics admission",
             "GY-E1021" => "invalid chromatics declaration",
             "GY-E1022" => "invalid spatial declaration",
+            "GY-E1026" => "scoped logic requires GSSH/7 admission",
+            "GY-E1027" => "invalid scoped logic",
             _ => "strict parsing failed",
         };
         write!(f, "{}: {} '{}'", self.code, description, self.name)
@@ -472,6 +474,13 @@ pub fn parse(source: &str) -> Result<Scene, ParseError> {
                 .map(|desktop| desktop.range)
         })
         .or_else(|| first_extended_live(&parsed))
+        .or_else(|| {
+            parsed
+                .scene
+                .interactions
+                .iter()
+                .find_map(|i| i.scoped.as_ref().map(|s| s.range))
+        })
         .or_else(|| first_phrasing_range(&parsed.scene.root));
     if let Some(range) = dropped {
         return Err(ParseError {
@@ -720,20 +729,36 @@ enum Profile {
     Gssh5,
     /// GSSH/5 plus the live bindings of GSSH/4-live.
     Gssh5Live,
+    /// GSSH/4 plus scoped C logic sets (decision D21). Candidate.
+    Gssh7,
+    /// GSSH/4-live plus scoped C logic sets.
+    Gssh7Live,
 }
 
 impl Profile {
     /// Admits live bindings (`text-from`).
     fn live(self) -> bool {
-        matches!(self, Self::Gssh3Live | Self::Gssh4Live | Self::Gssh5Live)
+        matches!(
+            self,
+            Self::Gssh3Live | Self::Gssh4Live | Self::Gssh5Live | Self::Gssh7Live
+        )
     }
     /// Admits GSSH/4 declarations (`@platform`, `@persistence`, `@iden`, `@desktop`).
     /// GSSH/5 includes those declarations.
     fn gssh4(self) -> bool {
         matches!(
             self,
-            Self::Gssh4 | Self::Gssh4Live | Self::Gssh5 | Self::Gssh5Live
+            Self::Gssh4
+                | Self::Gssh4Live
+                | Self::Gssh5
+                | Self::Gssh5Live
+                | Self::Gssh7
+                | Self::Gssh7Live
         )
+    }
+    /// Admits scoped C logic sets (`scoped c { ... }`, decision D21).
+    fn gssh7(self) -> bool {
+        matches!(self, Self::Gssh7 | Self::Gssh7Live)
     }
     /// Admits static phrasing (`@universal` and the class specifiers).
     fn gssh5(self) -> bool {
@@ -859,6 +884,116 @@ pub fn parse_strict_gssh5_live(source: &str) -> Result<ParsedScene, StrictParseE
     validate_declarations_with(&parsed, Some(&bound_keys))?;
     reject_absolute_lengths(&parsed)?;
     Ok(parsed)
+}
+
+/// Strict GSSH/7 admission (decision D21, Candidate): everything
+/// [`parse_strict_gssh4`] admits and checks, plus scoped C logic sets.
+/// A malformed `scoped c` block is `GY-E1027`; earlier profiles refuse any
+/// scoped block with `GY-E1026`.
+pub fn parse_strict_gssh7(source: &str) -> Result<ParsedScene, StrictParseError> {
+    let parsed = strict(source, Profile::Gssh7)?;
+    validate_idens(&parsed)?;
+    validate_desktop(&parsed)?;
+    validate_declarations(&parsed)?;
+    reject_absolute_lengths(&parsed)?;
+    Ok(parsed)
+}
+
+/// Strict GSSH/7 live admission: GSSH/7 plus the live bindings of
+/// [`parse_strict_gssh4_live`].
+pub fn parse_strict_gssh7_live(source: &str) -> Result<ParsedScene, StrictParseError> {
+    let parsed = strict(source, Profile::Gssh7Live)?;
+    validate_idens(&parsed)?;
+    validate_desktop(&parsed)?;
+    let bound_keys = validate_live(&parsed)?;
+    validate_declarations_with(&parsed, Some(&bound_keys))?;
+    reject_absolute_lengths(&parsed)?;
+    Ok(parsed)
+}
+
+/// GSSH/7 scoped logic (decision D21): the unit path is relative, stays
+/// beside the scene and names a `.c` file; the entry is a C identifier;
+/// the digest is 64 lowercase hex digits; the interaction is D1 with only
+/// `int` and `bool` keys; `pure: absent` has no `set` statement and
+/// `pure: equivalent` has at least one; no two interactions share a unit
+/// or an entry. Errors are `GY-E1027` at the block.
+fn validate_scoped(parsed: &ParsedScene) -> Result<(), StrictParseError> {
+    let mut units = std::collections::BTreeSet::new();
+    let mut entries = std::collections::BTreeSet::new();
+    for interaction in &parsed.scene.interactions {
+        let Some(scoped) = &interaction.scoped else {
+            continue;
+        };
+        let refuse = |why: &str| StrictParseError {
+            code: "GY-E1027",
+            name: format!("{}: {why}", interaction.name),
+            range: scoped.range,
+        };
+        if !scoped_unit_path_ok(&scoped.unit) {
+            return Err(refuse("unit must be a relative .c path without '..'"));
+        }
+        if !c_identifier(&scoped.entry) {
+            return Err(refuse("entry must be a C identifier"));
+        }
+        if scoped.sha256.len() != 64
+            || !scoped
+                .sha256
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(refuse("sha256 must be 64 lowercase hex digits"));
+        }
+        if interaction.class != InteractionClass::D1 {
+            return Err(refuse("scoped logic is D1 only"));
+        }
+        let keys = interaction
+            .state_reads
+            .iter()
+            .chain(&interaction.state_writes)
+            .chain(&interaction.inputs);
+        if keys
+            .clone()
+            .any(|k| !matches!(k.value_type, InteractionType::Int | InteractionType::Bool))
+        {
+            return Err(refuse("scoped logic admits int and bool keys only"));
+        }
+        if keys.clone().any(|k| !c_identifier(&k.name)) {
+            return Err(refuse("every key must be a C identifier"));
+        }
+        match (scoped.pure, interaction.assignments.is_empty()) {
+            (PureLogic::Absent, false) => return Err(refuse("pure: absent with set statements")),
+            (PureLogic::Equivalent, true) => {
+                return Err(refuse("pure: equivalent without set statements"))
+            }
+            _ => {}
+        }
+        if !units.insert(scoped.unit.as_str()) || !entries.insert(scoped.entry.as_str()) {
+            return Err(refuse("unit and entry must be unique in the scene"));
+        }
+    }
+    Ok(())
+}
+
+fn scoped_unit_path_ok(unit: &str) -> bool {
+    unit.len() > 2
+        && unit.ends_with(".c")
+        && !unit.starts_with('/')
+        && !unit.contains('\\')
+        && unit
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..")
+        && unit
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'_' | b'-'))
+}
+
+fn c_identifier(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && name.len() <= 63
 }
 
 /// GSSH/4 accessible identity (decision D14): every `@input` has an `@iden`;
@@ -1492,6 +1627,10 @@ fn strict(source: &str, profile: Profile) -> Result<ParsedScene, StrictParseErro
             // earlier profiles refuse it rather than silently flattening a
             // spatial element into an ordinary one (§4.3).
             "spatial" if !profile.gssh4() => Some("GY-E1022"),
+            // Scoped C logic is GSSH/7 surface (decision D21). Earlier
+            // profiles refuse it: a pure-only consumer must never run an
+            // interaction whose logic lives in a unit it does not load.
+            "scoped" if !profile.gssh7() => Some("GY-E1026"),
             // Proportional text and stroke lengths are GSSH/3 only, so older
             // consumers never receive a length they would ignore.
             "property"
@@ -1614,6 +1753,11 @@ fn strict(source: &str, profile: Profile) -> Result<ParsedScene, StrictParseErro
                     .unwrap_or(SourceRange { start: 0, end: 0 }),
             });
         }
+    }
+    // Scoped blocks first, so a malformed block reports GY-E1027 rather
+    // than the D1 compiler's generic GY-E1004.
+    if profile.gssh7() {
+        validate_scoped(&parsed)?;
     }
     if let Err((failed_index, error)) =
         crate::transition::validate_interactions_with_origin(&parsed.scene)
@@ -3179,6 +3323,58 @@ impl P {
         self.anchor = interaction_start;
         self.expect(TokenKind::RBrace)?;
 
+        // GSSH/7: `scoped c { unit: "..."; entry: "..."; sha256: "...";
+        // pure: equivalent | absent; }`, fixed key order.
+        let scoped = if self
+            .peek()
+            .is_some_and(|t| t.kind == TokenKind::Ident && t.text == "scoped")
+        {
+            let start = self.peek().map(|t| t.byte_start).unwrap_or(self.source_len);
+            self.bump();
+            self.expect_ident_value("c")?;
+            self.expect(TokenKind::LBrace)?;
+            let field = |p: &mut Self, key: &str| -> Result<String, ParseError> {
+                p.expect_ident_value(key)?;
+                p.expect(TokenKind::Colon)?;
+                let value = p.expect(TokenKind::Str)?.text;
+                p.expect(TokenKind::Semicolon)?;
+                Ok(value)
+            };
+            let unit = field(self, "unit")?;
+            let entry = field(self, "entry")?;
+            let sha256 = field(self, "sha256")?;
+            self.expect_ident_value("pure")?;
+            self.expect(TokenKind::Colon)?;
+            let pure = match self.expect_ident()?.as_str() {
+                "equivalent" => PureLogic::Equivalent,
+                "absent" => PureLogic::Absent,
+                _ => return Err(self.err_prev()),
+            };
+            self.expect(TokenKind::Semicolon)?;
+            self.expect(TokenKind::RBrace)?;
+            let range = SourceRange {
+                start,
+                end: self.tokens[self.i - 1].byte_end,
+            };
+            self.entries.push(SourceEntry {
+                kind: "scoped".into(),
+                name: name.clone(),
+                scene_path: None,
+                semantic_id: authored_id.clone(),
+                range,
+                source_digest: [0; 32],
+            });
+            Some(ScopedLogicDecl {
+                unit,
+                entry,
+                sha256,
+                pure,
+                range,
+            })
+        } else {
+            None
+        };
+
         let mut assignments = Vec::new();
         while !matches!(self.peek().map(|t| t.kind), Some(TokenKind::RBrace)) {
             self.expect_ident_value("set")?;
@@ -3200,6 +3396,7 @@ impl P {
             state_writes,
             inputs,
             assignments,
+            scoped,
         })
     }
 

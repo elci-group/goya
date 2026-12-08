@@ -17,8 +17,8 @@
 use crate::{
     parse_strict, parse_strict_gssh2, parse_strict_gssh3, parse_strict_gssh3_live,
     parse_strict_gssh4, parse_strict_gssh4_live, parse_strict_gssh5, parse_strict_gssh5_live,
-    InputBinding, InteractionType, InteractionValue, ParsedScene, PlatformException, SourceRange,
-    StateDecl, StateLifetime, StrictParseError,
+    parse_strict_gssh7, parse_strict_gssh7_live, InputBinding, InteractionType, InteractionValue,
+    ParsedScene, PlatformException, SourceRange, StateDecl, StateLifetime, StrictParseError,
 };
 use std::collections::BTreeMap;
 use std::ops::Deref;
@@ -42,6 +42,10 @@ pub const CONTRACT_V4_LIVE: &str = "GSSH/4-live";
 pub const CONTRACT_V5: &str = "GSSH/5";
 /// GSSH/5 with live bindings.
 pub const CONTRACT_V5_LIVE: &str = "GSSH/5-live";
+/// GSSH/4 with scoped C logic sets (decision D21). Candidate.
+pub const CONTRACT_V7: &str = "GSSH/7";
+/// GSSH/7 with live bindings.
+pub const CONTRACT_V7_LIVE: &str = "GSSH/7-live";
 
 /// Largest UTF-8 text value a bound field may supply (the D1 text limit).
 pub const MAX_FIELD_TEXT_BYTES: usize = 64 * 1024;
@@ -324,6 +328,21 @@ pub fn admit_v5_live(source: &str) -> Result<SemanticHandoffV2, StrictParseError
     Ok(with_origins(
         CONTRACT_V5_LIVE,
         parse_strict_gssh5_live(source)?,
+    ))
+}
+
+/// Admit GSSH/7 (decision D21, Candidate): GSSH/4 plus scoped C logic
+/// sets. A target selects a logic set per interaction with
+/// [`crate::logic_set::select`].
+pub fn admit_v7(source: &str) -> Result<SemanticHandoffV2, StrictParseError> {
+    Ok(with_origins(CONTRACT_V7, parse_strict_gssh7(source)?))
+}
+
+/// Admit GSSH/7-live: GSSH/7 plus the live bindings of GSSH/4-live.
+pub fn admit_v7_live(source: &str) -> Result<SemanticHandoffV2, StrictParseError> {
+    Ok(with_origins(
+        CONTRACT_V7_LIVE,
+        parse_strict_gssh7_live(source)?,
     ))
 }
 

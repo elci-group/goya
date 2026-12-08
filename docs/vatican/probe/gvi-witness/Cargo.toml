@@ -1,0 +1,15 @@
+[package]
+name = "vatican-gvi-witness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "VATICAN-0 probe: hand-authored GVI for the raylib draw_button example, checked against direct rendering."
+
+# Standalone on purpose: a Phase 0 probe, not a workspace member.
+[workspace]
+
+[dependencies]
+goya-graphics-ir = { path = "../../../../crates/goya-graphics-ir" }
+goya-gva = { path = "../../../../crates/goya-gva" }
+goya-gvi = { path = "../../../../crates/goya-gvi" }
+sha2 = "0.10"

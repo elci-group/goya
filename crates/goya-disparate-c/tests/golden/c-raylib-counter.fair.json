@@ -1,0 +1,816 @@
+{
+  "contract": "GY-FAIR/2",
+  "source": {
+    "root": "fixtures/disparates/c-raylib-counter/app",
+    "files": [
+      {
+        "path": "main.c",
+        "sha256": "04a066528989ec31268674d440c6685099b3df147647923eaa4a57bcd3b2e0a5"
+      }
+    ]
+  },
+  "extractor": {
+    "name": "goya-disparate-c",
+    "version": "0.1.0+<clang>",
+    "id_rule": "<file>#<kind>.<nnnn>: nnnn (zero-padded to at least four digits) counts elements of that FAIR kind in that file, from 1, in order of source offset; at one offset, directives come before declarations, declarations before call sites. Files are taken in byte order of their relative paths. Relationships are rel.<nnnn>, numbered in order of (subject, relation, object); one relationship per triple, at its first site. The extractor version's build metadata names the clang version, its target and a hash of the admitted flags."
+  },
+  "project": {
+    "entry_points": [
+      {
+        "path": "main.c",
+        "role": "main",
+        "evidence": [
+          "main.c#logic_unit.0002"
+        ]
+      }
+    ],
+    "framework_detections": [
+      {
+        "framework": "raygui",
+        "version": null,
+        "evidence": [
+          "main.c#module_import.0002"
+        ]
+      },
+      {
+        "framework": "raylib",
+        "version": null,
+        "evidence": [
+          "main.c#module_import.0001"
+        ]
+      }
+    ]
+  },
+  "elements": [
+    {
+      "id": "main.c#component.0001",
+      "kind": "component",
+      "provenance": {
+        "file": "main.c",
+        "line": 26,
+        "span_start": 531,
+        "span_end": 621,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "(Rectangle){ 20, 60, 120, 30 }",
+            "value": [
+              20,
+              60,
+              120,
+              30
+            ]
+          },
+          {
+            "text": "\"Amount\"",
+            "value": "\"Amount\""
+          },
+          {
+            "text": "&amount"
+          },
+          {
+            "text": "-1000000",
+            "value": -1000000
+          },
+          {
+            "text": "1000000",
+            "value": 1000000
+          },
+          {
+            "text": "editing"
+          }
+        ],
+        "callee": "GuiValueBox",
+        "caller": "main",
+        "framework": "raygui",
+        "widget": "ValueBox"
+      }
+    },
+    {
+      "id": "main.c#component.0002",
+      "kind": "component",
+      "provenance": {
+        "file": "main.c",
+        "line": 28,
+        "span_start": 667,
+        "span_end": 715,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "(Rectangle){ 160, 60, 80, 30 }",
+            "value": [
+              160,
+              60,
+              80,
+              30
+            ]
+          },
+          {
+            "text": "\"Add\"",
+            "value": "\"Add\""
+          }
+        ],
+        "callee": "GuiButton",
+        "caller": "main",
+        "framework": "raygui",
+        "widget": "Button"
+      }
+    },
+    {
+      "id": "main.c#logic_unit.0001",
+      "kind": "logic_unit",
+      "provenance": {
+        "file": "main.c",
+        "line": 11,
+        "span_start": 233,
+        "span_end": 292,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "allocates": false,
+        "body": "d1",
+        "calls": [],
+        "name": "add",
+        "opaque": [],
+        "parameters": [
+          "amount: int"
+        ],
+        "signature": "void (int)",
+        "storage": "static"
+      }
+    },
+    {
+      "id": "main.c#logic_unit.0002",
+      "kind": "logic_unit",
+      "provenance": {
+        "file": "main.c",
+        "line": 16,
+        "span_start": 294,
+        "span_end": 870,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "allocates": false,
+        "body": "open",
+        "body_limit": "returns a value",
+        "calls": [
+          "BeginDrawing",
+          "ClearBackground",
+          "CloseWindow",
+          "DrawText",
+          "EndDrawing",
+          "GuiButton",
+          "GuiValueBox",
+          "InitWindow",
+          "SetTargetFPS",
+          "TextFormat",
+          "WindowShouldClose",
+          "add"
+        ],
+        "name": "main",
+        "opaque": [],
+        "parameters": [],
+        "signature": "int (void)",
+        "storage": "extern"
+      }
+    },
+    {
+      "id": "main.c#module_import.0001",
+      "kind": "module_import",
+      "provenance": {
+        "file": "main.c",
+        "line": 3,
+        "span_start": 126,
+        "span_end": 145,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "directive": "include",
+        "form": "angle",
+        "framework": "raylib",
+        "header": "raylib.h"
+      }
+    },
+    {
+      "id": "main.c#module_import.0002",
+      "kind": "module_import",
+      "provenance": {
+        "file": "main.c",
+        "line": 4,
+        "span_start": 146,
+        "span_end": 165,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "directive": "include",
+        "form": "angle",
+        "framework": "raygui",
+        "header": "raygui.h"
+      }
+    },
+    {
+      "id": "main.c#state_store.0001",
+      "kind": "state_store",
+      "provenance": {
+        "file": "main.c",
+        "line": 9,
+        "span_start": 210,
+        "span_end": 230,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "initialiser": "0",
+        "name": "count",
+        "storage": "static",
+        "type": "int"
+      }
+    },
+    {
+      "id": "main.c#unknown.0001",
+      "kind": "unknown",
+      "provenance": {
+        "file": "main.c",
+        "line": 6,
+        "span_start": 167,
+        "span_end": 187,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "undetermined",
+        "reason": "NO_FAIR_KIND",
+        "detail": "a preprocessor macro; FAIR/2 has no kind for it"
+      },
+      "semantics": {
+        "directive": "define",
+        "name": "WINDOW_W",
+        "observed": "c_macro",
+        "replacement": "320"
+      }
+    },
+    {
+      "id": "main.c#unknown.0002",
+      "kind": "unknown",
+      "provenance": {
+        "file": "main.c",
+        "line": 7,
+        "span_start": 188,
+        "span_end": 208,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "undetermined",
+        "reason": "NO_FAIR_KIND",
+        "detail": "a preprocessor macro; FAIR/2 has no kind for it"
+      },
+      "semantics": {
+        "directive": "define",
+        "name": "WINDOW_H",
+        "observed": "c_macro",
+        "replacement": "160"
+      }
+    },
+    {
+      "id": "main.c#unknown.0003",
+      "kind": "unknown",
+      "provenance": {
+        "file": "main.c",
+        "line": 25,
+        "span_start": 492,
+        "span_end": 517,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "undetermined",
+        "reason": "NO_FAIR_KIND",
+        "detail": "a raylib call; FAIR/2 has no kind for it"
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "RAYWHITE",
+            "value": [
+              245,
+              245,
+              245,
+              255
+            ]
+          }
+        ],
+        "callee": "ClearBackground",
+        "caller": "main",
+        "framework": "raylib",
+        "observed": "raylib_draw_call"
+      }
+    },
+    {
+      "id": "main.c#unknown.0004",
+      "kind": "unknown",
+      "provenance": {
+        "file": "main.c",
+        "line": 30,
+        "span_start": 750,
+        "span_end": 806,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "undetermined",
+        "reason": "NO_FAIR_KIND",
+        "detail": "a raylib call; FAIR/2 has no kind for it"
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "TextFormat(\"%d\", count)"
+          },
+          {
+            "text": "20",
+            "value": 20
+          },
+          {
+            "text": "110",
+            "value": 110
+          },
+          {
+            "text": "20",
+            "value": 20
+          },
+          {
+            "text": "DARKGRAY",
+            "value": [
+              80,
+              80,
+              80,
+              255
+            ]
+          }
+        ],
+        "callee": "DrawText",
+        "caller": "main",
+        "framework": "raylib",
+        "observed": "raylib_draw_call"
+      }
+    },
+    {
+      "id": "main.c#unknown.0005",
+      "kind": "unknown",
+      "provenance": {
+        "file": "main.c",
+        "line": 30,
+        "span_start": 759,
+        "span_end": 782,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "undetermined",
+        "reason": "NO_FAIR_KIND",
+        "detail": "a raylib call; FAIR/2 has no kind for it"
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "\"%d\"",
+            "value": "\"%d\""
+          },
+          {
+            "text": "count"
+          }
+        ],
+        "callee": "TextFormat",
+        "caller": "main",
+        "framework": "raylib",
+        "observed": "raylib_call"
+      }
+    },
+    {
+      "id": "main.c#window_lifecycle.0001",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.c",
+        "line": 21,
+        "span_start": 362,
+        "span_end": 401,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "WINDOW_W",
+            "value": 320
+          },
+          {
+            "text": "WINDOW_H",
+            "value": 160
+          },
+          {
+            "text": "\"Count\"",
+            "value": "\"Count\""
+          }
+        ],
+        "callee": "InitWindow",
+        "caller": "main",
+        "framework": "raylib"
+      }
+    },
+    {
+      "id": "main.c#window_lifecycle.0002",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.c",
+        "line": 22,
+        "span_start": 407,
+        "span_end": 423,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [
+          {
+            "text": "60",
+            "value": 60
+          }
+        ],
+        "callee": "SetTargetFPS",
+        "caller": "main",
+        "framework": "raylib"
+      }
+    },
+    {
+      "id": "main.c#window_lifecycle.0003",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.c",
+        "line": 23,
+        "span_start": 437,
+        "span_end": 456,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [],
+        "callee": "WindowShouldClose",
+        "caller": "main",
+        "framework": "raylib"
+      }
+    },
+    {
+      "id": "main.c#window_lifecycle.0004",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.c",
+        "line": 24,
+        "span_start": 468,
+        "span_end": 482,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [],
+        "callee": "BeginDrawing",
+        "caller": "main",
+        "framework": "raylib"
+      }
+    },
+    {
+      "id": "main.c#window_lifecycle.0005",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.c",
+        "line": 31,
+        "span_start": 816,
+        "span_end": 828,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [],
+        "callee": "EndDrawing",
+        "caller": "main",
+        "framework": "raylib"
+      }
+    },
+    {
+      "id": "main.c#window_lifecycle.0006",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.c",
+        "line": 33,
+        "span_start": 840,
+        "span_end": 853,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "arguments": [],
+        "callee": "CloseWindow",
+        "caller": "main",
+        "framework": "raylib"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel.0001",
+      "subject": "main.c#logic_unit.0001",
+      "relation": "handles",
+      "object": "main.c#component.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 29,
+        "span_start": 729,
+        "span_end": 740,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0002",
+      "subject": "main.c#logic_unit.0001",
+      "relation": "reads",
+      "object": "main.c#state_store.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 13,
+        "span_start": 275,
+        "span_end": 280,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0003",
+      "subject": "main.c#logic_unit.0001",
+      "relation": "mutates",
+      "object": "main.c#state_store.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 13,
+        "span_start": 267,
+        "span_end": 272,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0004",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#component.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 26,
+        "span_start": 531,
+        "span_end": 621,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0005",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#component.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 28,
+        "span_start": 667,
+        "span_end": 715,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0006",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#logic_unit.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 29,
+        "span_start": 729,
+        "span_end": 740,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0007",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#unknown.0003",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 25,
+        "span_start": 492,
+        "span_end": 517,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0008",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#unknown.0004",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 30,
+        "span_start": 750,
+        "span_end": 806,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0009",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#unknown.0005",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 30,
+        "span_start": 759,
+        "span_end": 782,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0010",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#window_lifecycle.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 21,
+        "span_start": 362,
+        "span_end": 401,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0011",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#window_lifecycle.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 22,
+        "span_start": 407,
+        "span_end": 423,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0012",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#window_lifecycle.0003",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 23,
+        "span_start": 437,
+        "span_end": 456,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0013",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#window_lifecycle.0004",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 24,
+        "span_start": 468,
+        "span_end": 482,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0014",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#window_lifecycle.0005",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 31,
+        "span_start": 816,
+        "span_end": 828,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0015",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "invokes",
+      "object": "main.c#window_lifecycle.0006",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 33,
+        "span_start": 840,
+        "span_end": 853,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "rel.0016",
+      "subject": "main.c#logic_unit.0002",
+      "relation": "reads",
+      "object": "main.c#state_store.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "main.c",
+        "line": 30,
+        "span_start": 776,
+        "span_end": 781,
+        "fallback_origin": false
+      }
+    }
+  ]
+}

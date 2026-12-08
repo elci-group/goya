@@ -20,7 +20,7 @@ withheld until representational feasibility is demonstrated on a reference corpu
 | 1     | Semantic extraction           | First milestone met (2026-11-18); representability milestone met (2026-11-19, GY-COVERAGE/1); extractor limits recorded | One bounded Electron + React reference application fully extracted; every known construct represented or explicitly classified; no Goya generation |
 | 2     | Reference corpus expansion    | Not started | Progressively complex applications expose architectural assumptions and missing capabilities |
 | 3     | Behavioural replay            | Not started | Original-application interaction scenarios captured as normalised state traces |
-| 4     | Native reconstruction         | Blocked (authorisation withheld) | Goya source generated only for supported constructs, every semantic decision recorded |
+| 4     | Native reconstruction         | Blocked (authorisation withheld), except C through Vatican: authorised by the owner on 2026-12-02 (decisions D20, D21; [VATICAN-0](../vatican/VATICAN-0.md) §10) | Goya source generated only for supported constructs, every semantic decision recorded |
 | 5     | Windows/Linux equivalence     | Not started | Reconstructed applications compiled through Sash and Emperor and validated against behavioural contracts |
 | 6     | Adoption demonstrator         | Not started | Substantial third-party FOSS application migrated with reproducible equivalence and performance evidence |
 | 7     | Ecosystem integration         | Not started | Integration with Inquisition / Quinta / Studio as their contracts mature |
@@ -108,7 +108,9 @@ This priority does not lift the Phase 4 reconstruction authorisation block.
 ## Proposed crate family (names reserved, not yet implemented)
 
 `goya-fair` (implemented), `goya-disparate-electron` (v0.2.0 implemented,
-26 November 2026; see below), `goya-disparate-coverage` (implemented),
+26 November 2026; see below), `goya-disparate-c` (v0.1.0 implemented, 2 December 2026,
+extraction plus the `body` shape fact; directive Vatican, see [VATICAN-0](../vatican/VATICAN-0.md)), `goya-vatican` (reconstruction
+to GSSH/7-live scenes with pure and scoped C logic, 2 December 2026, owner decisions D20/D21), `goya-disparate-coverage` (implemented),
 `goya-disparates` (implemented — pipeline orchestration, `disparate` CLI),
 `goya-disparate-react`, `goya-disparate-typescript`, `goya-disparate-replay`,
 `goya-disparate-reconstruct`. Only components required by the

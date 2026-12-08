@@ -27,6 +27,8 @@ declarations from one parse of one source revision.
 | `GSSH/4-live` | `handoff::admit_v4_live`, `parse_strict_gssh4_live` | GSSH/4 plus the live bindings of GSSH/3-live (`text-from`, same rules and codes), committed by the live / staged / source model (D12). GSSH/3-live is unchanged and still rejects GSSH/4 declarations. |
 | `GSSH/5` | `handoff::admit_v5`, `parse_strict_gssh5` | GSSH/4 plus enforced static phrasing (D17). `text`, `placeholder`, and `@iden` `label` and `hint` name the classes they are written for. Earlier profiles reject those specifiers (`GY-E1019`). Live bindings remain gated separately. Candidate. |
 | `GSSH/5-live` | `handoff::admit_v5_live`, `parse_strict_gssh5_live` | GSSH/5 plus the live bindings of GSSH/4-live. `text-from` is live data and is not a phrasing site. |
+| `GSSH/7` | `handoff::admit_v7`, `parse_strict_gssh7` | GSSH/4 plus scoped C logic sets in `@interaction` (D20, D21). Earlier profiles and `parse()` refuse a `scoped c` block (`GY-E1026`); an invalid block is `GY-E1027`. See [GSSH/7](GSSH-7.md). Candidate. |
+| `GSSH/7-live` | `handoff::admit_v7_live`, `parse_strict_gssh7_live` | GSSH/4-live plus scoped C logic sets. Vatican writes this profile. |
 | `GSSH/6` | Candidate profile: GSSH/4 plus capability-backed exception resolution — options may name registered capability contracts and resolve by registry negotiation ([GSSH/6](GSSH-6.md), D18/D19). |
 
 ## GSSH/4 — platform ambiguity and explicit exceptions
@@ -342,6 +344,8 @@ half-open UTF-8 byte range in the exact source:
 * `GY-E1006`–`GY-E1008` span the construct named above.
 * `GY-E1019` spans the phrasing value, or the whole bare property when
   GSSH/5 requires a phrase. See [GSSH/5](#gssh5--static-phrasing).
+* `GY-E1026` and `GY-E1027` span the `scoped c { ... }` block. See
+  [GSSH/7](GSSH-7.md).
 
 `ParseError` from the compatibility parser carries the same `range`.
 

@@ -1,4 +1,4 @@
-//! General GSSH/4-live scene runtime (`emperor.linux.scene/0.0.1`), used by
+//! General GSSH/4-live and GSSH/7-live scene runtime (`emperor.linux.scene/0.0.1`), used by
 //! Emperor scene apps, the Nebula COSMIC profile (re-exported as
 //! `emperor_runtime::scene`), and Viuda on webOS.
 //!
@@ -14,6 +14,9 @@
 //! * **Interactions** run on the canonical D1 executor
 //!   (`goya_lang::CompiledInteraction::execute`): reads come from the
 //!   pre-transition snapshot, addition is checked, writes commit together.
+//!   Bound input fields are parsed by their declared type at activation.
+//!   GSSH/7 prefers pure D1; scoped-only actions require a host-installed
+//!   [`ScopedExecutor`]. Their declared writes pass the same save/commit path.
 //! * **Live constructs**: `text-from` (authored text then value, wrapped at
 //!   the element's edge), `present-when` (`is`, `at-least`, conjoined with
 //!   ancestors), `remote-digit` (digit keys), and the bounded motion of
@@ -60,6 +63,9 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+#[cfg(test)]
+mod vatican_tests;
+
 pub const CONTRACT: &str = "emperor.linux.scene/0.0.1";
 
 /// One compiled `@graphic`, embedded by Emperor.
@@ -95,6 +101,30 @@ struct DrawState {
     next_step: Option<Instant>,
 }
 
+/// A host-provided executor for already selected and verified scoped logic.
+/// It returns only declared writes; the scene validates them before its
+/// normal durable-save and atomic-commit path. The default runtime has none.
+pub trait ScopedExecutor {
+    fn execute(
+        &self,
+        interaction: &goya_lang::InteractionDecl,
+        state: &BTreeMap<String, D1Value>,
+        inputs: &BTreeMap<String, D1Value>,
+    ) -> Result<BTreeMap<String, D1Value>, String>;
+}
+
+enum Action {
+    Pure(CompiledInteraction),
+    Scoped(goya_lang::InteractionDecl),
+}
+
+impl Action {
+    fn name(&self) -> &str { match self { Self::Pure(a) => a.name(), Self::Scoped(a) => &a.name } }
+    fn inputs(&self) -> &[goya_lang::TypedKey] { match self { Self::Pure(a) => a.inputs(), Self::Scoped(a) => &a.inputs } }
+    fn state_reads(&self) -> &[goya_lang::TypedKey] { match self { Self::Pure(a) => a.state_reads(), Self::Scoped(a) => &a.state_reads } }
+    fn state_writes(&self) -> &[goya_lang::TypedKey] { match self { Self::Pure(a) => a.state_writes(), Self::Scoped(a) => &a.state_writes } }
+}
+
 /// A running scene: state, layout and presentation.
 pub struct Scene {
     parsed: ParsedScene,
@@ -104,7 +134,8 @@ pub struct Scene {
     types: BTreeMap<String, InteractionType>,
     durable: Vec<String>,
     store: Option<Store>,
-    actions: HashMap<String, CompiledInteraction>,
+    actions: HashMap<String, Action>,
+    scoped_executor: Option<Box<dyn ScopedExecutor>>,
     displays: Vec<(String, String, InteractionType)>,
     graphics: Vec<Gfx>,
     draws: Vec<Option<DrawState>>,
@@ -292,17 +323,45 @@ fn path_of(p: &goya_graphics_ir::Path) -> Option<tiny_skia::Path> {
 
 impl Scene {
     pub fn new(spec: &SceneSpec, width: u32, height: u32) -> Result<Scene, String> {
+        Self::new_with_scoped(spec, width, height, None)
+    }
+
+    pub fn new_with_scoped(spec: &SceneSpec, width: u32, height: u32, executor: Option<Box<dyn ScopedExecutor>>) -> Result<Scene, String> {
         let handoff = match goya_lang::handoff::admit_v4(spec.source) {
             Err(e) if e.code == "GY-E1012" => goya_lang::handoff::admit_v4_live(spec.source),
             other => other,
+        };
+        let handoff = match handoff {
+            Err(e) if e.code == "GY-E1026" => match goya_lang::handoff::admit_v7(spec.source) {
+                Err(e) if e.code == "GY-E1012" => goya_lang::handoff::admit_v7_live(spec.source),
+                other => other,
+            },
+            other => other,
         }
         .map_err(|e| format!("{}: {}", e.code, e))?;
-        Scene::from_parsed(handoff.parsed().clone(), spec, width, height)
+        Scene::from_parsed_with_scoped(handoff.parsed().clone(), spec, width, height, executor)
     }
 
     /// Build the scene from a source its host has already admitted, so the
     /// host does not admit it twice. `spec.source` is not read.
     pub fn from_parsed(parsed: ParsedScene, spec: &SceneSpec, width: u32, height: u32) -> Result<Scene, String> {
+        Self::from_parsed_with_scoped(parsed, spec, width, height, None)
+    }
+
+    pub fn from_parsed_with_scoped(parsed: ParsedScene, spec: &SceneSpec, width: u32, height: u32, executor: Option<Box<dyn ScopedExecutor>>) -> Result<Scene, String> {
+        // Shared by Linux and webOS hosts: only a host that installs the
+        // scoped executor may run an absent pure set. Platform toolchain
+        // eligibility alone must never make that set runnable here.
+        let target = goya_lang::TargetLogic { scoped_c: executor.is_some(), prefer: goya_lang::Preference::Pure };
+        let mut pure_scene = parsed.scene.clone();
+        pure_scene.interactions.clear();
+        let mut actions = HashMap::new();
+        for interaction in &parsed.scene.interactions {
+            match goya_lang::select_logic_set(interaction, target).map_err(|e| format!("{e}; scene runtime has no scoped-C executor"))? {
+                goya_lang::LogicSet::Pure(_) => pure_scene.interactions.push(interaction.clone()),
+                goya_lang::LogicSet::ScopedC(_) => { actions.insert(interaction.trigger_button.clone(), Action::Scoped(interaction.clone())); }
+            }
+        }
         let mut cells = Vec::new();
         let mut parents = Vec::new();
         preorder(&parsed.scene.root, None, &mut cells, &mut parents);
@@ -316,11 +375,10 @@ impl Scene {
                 durable.push(d.key.clone());
             }
         }
-        let compiled = goya_lang::compile_d1_interactions(&parsed.scene).map_err(|e| e.to_string())?;
-        let mut actions = HashMap::new();
+        let compiled = goya_lang::compile_d1_interactions(&pure_scene).map_err(|e| e.to_string())?;
         for c in compiled {
             if let Some(decl) = parsed.scene.interactions.iter().find(|i| i.name == c.name()) {
-                actions.insert(decl.trigger_button.clone(), c);
+                actions.insert(decl.trigger_button.clone(), Action::Pure(c));
             }
         }
         let displays = cells
@@ -364,6 +422,7 @@ impl Scene {
             durable,
             store: None,
             actions,
+            scoped_executor: executor,
             displays,
             graphics,
             draws,
@@ -402,6 +461,50 @@ impl Scene {
 
     pub fn state(&self) -> &BTreeMap<String, D1Value> {
         &self.state
+    }
+
+    /// Set a field's host-owned text before the next interaction. Parsing
+    /// and type checking happen atomically when that interaction activates.
+    pub fn set_input_text(&mut self, field_id: &str, text: &str) -> Result<(), String> {
+        let cell = self.cells.iter_mut()
+            .find(|c| c.is_input && c.authored_id.as_deref() == Some(field_id))
+            .ok_or_else(|| format!("no input field {field_id}"))?;
+        if cell.max_length.is_some_and(|n| text.chars().count() as i64 > n) {
+            return Err(format!("input field {field_id} exceeds max-length"));
+        }
+        cell.text = Some(text.to_string());
+        fn update(cell: &mut SceneCell, id: &str, text: &str) {
+            if cell.is_input && cell.authored_id.as_deref() == Some(id) {
+                cell.text = Some(text.to_string());
+            }
+            for child in &mut cell.children { update(child, id, text); }
+        }
+        update(&mut self.parsed.scene.root, field_id, text);
+        self.frame = goya_lang::layout(&self.parsed.scene, f64::from(self.width), f64::from(self.height));
+        self.painted = None;
+        Ok(())
+    }
+
+    fn action_inputs(&self, action: &Action) -> Result<BTreeMap<String, D1Value>, String> {
+        let mut inputs = BTreeMap::new();
+        for key in action.inputs() {
+            let binding = self.parsed.declarations.bindings.iter()
+                .find(|b| b.interaction == action.name() && b.input == key.name)
+                .ok_or_else(|| format!("input {} has no field binding", key.name))?;
+            let cell = self.cells.iter()
+                .find(|c| c.is_input && c.authored_id.as_deref() == Some(binding.field_id.as_str()))
+                .ok_or_else(|| format!("input field {} is absent", binding.field_id))?;
+            let text = cell.text.as_deref().unwrap_or("");
+            let value = match key.value_type {
+                InteractionType::Int => D1Value::Int(text.parse::<i64>()
+                    .map_err(|_| format!("input {} is not an i64", key.name))?),
+                InteractionType::Bool => D1Value::Bool(text.parse::<bool>()
+                    .map_err(|_| format!("input {} is not true or false", key.name))?),
+                InteractionType::Text => D1Value::Text(text.to_string()),
+            };
+            inputs.insert(key.name.clone(), value);
+        }
+        Ok(inputs)
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -571,13 +674,27 @@ impl Scene {
                 snapshot.insert(k.clone(), v.clone());
             }
         }
-        let result = D1Snapshot::new(0, snapshot)
-            .map_err(|e| format!("{e:?}"))
-            .and_then(|s| {
-                let inputs = InputSnapshot::new(BTreeMap::new()).map_err(|e| format!("{e:?}"))?;
-                action.execute(&s, &inputs).map_err(|e| e.to_string())
-            });
-        let outcome = match result {
+        let result = self.action_inputs(action).and_then(|inputs| match action {
+            Action::Pure(compiled) => {
+                let state = D1Snapshot::new(0, snapshot).map_err(|e| format!("{e:?}"))?;
+                let inputs = InputSnapshot::new(inputs).map_err(|e| format!("{e:?}"))?;
+                compiled.execute(&state, &inputs).map(|o| o.next_state).map_err(|e| e.to_string())
+            }
+            Action::Scoped(decl) => {
+                let executor = self.scoped_executor.as_ref().ok_or("no scoped-C executor")?;
+                let writes = executor.execute(decl, &snapshot, &inputs)?;
+                if writes.len() != decl.state_writes.len() || decl.state_writes.iter().any(|k| {
+                    !matches!((k.value_type, writes.get(&k.name)),
+                        (InteractionType::Int, Some(D1Value::Int(_))) |
+                        (InteractionType::Bool, Some(D1Value::Bool(_))) |
+                        (InteractionType::Text, Some(D1Value::Text(_))))
+                }) {
+                    return Err("scoped executor returned undeclared, missing or mistyped writes".into());
+                }
+                Ok(writes)
+            }
+        });
+        let writes = match result {
             Ok(o) => o,
             Err(e) => {
                 self.errors.push(format!("{name}: {e}"));
@@ -585,7 +702,7 @@ impl Scene {
             }
         };
         let mut staged = self.state.clone();
-        staged.extend(outcome.next_state);
+        staged.extend(writes);
         // D12: save, then show.
         if action.state_writes().iter().any(|k| self.durable.contains(&k.name)) {
             if let Some(store) = self.store.as_mut() {

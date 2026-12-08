@@ -58,6 +58,17 @@ fn musl_target_is_blocked() {
 }
 
 #[test]
+fn vatican_scene_build_cannot_bypass_the_native_target_gate() {
+    let dir = tempfile::tempdir().unwrap();
+    let scene = dir.path().join("counter.gscene");
+    let out = dir.path().join("out");
+    std::fs::write(&scene, include_str!("../../goya-vatican/tests/golden/counter.gscene")).unwrap();
+    let run = run(&["build", scene.to_str().unwrap(), "--out", out.to_str().unwrap(), "--target", "x86_64-unknown-linux-musl"]);
+    assert_eq!(run.code, 3, "{}", run.text);
+    assert!(!out.join("App").exists());
+}
+
+#[test]
 fn unknown_target_is_rejected() {
     let scene = fixture("interactive-counter.gscene");
     let run = run(&["check", &scene, "--target", "wasm32-unknown-unknown"]);
@@ -547,4 +558,217 @@ fn qualify_runs_static_checks_and_oracle_and_blocks_the_rest() {
         assert_eq!(exercise["wayland_script"]["status"], "pass");
         assert_eq!(exercise["native_seat_input"]["status"], "not-exercised");
     }
+}
+
+/// The statically linked scoped-C path, end to end: `emperor build`
+/// hash-verifies and compiles a branching handler into the App's static
+/// archive, and the built App runs it headlessly through the scene
+/// runtime's stage-and-commit path. A refused transition (i64 overflow)
+/// leaves the committed state untouched.
+#[test]
+fn scoped_c_app_builds_links_and_commits_branching_writes_headlessly() {
+    let dir = tempfile::tempdir().unwrap();
+    let unit = r#"
+#include <stdint.h>
+typedef struct { uint8_t enabled; int64_t value; } step_state;
+typedef struct { int64_t delta; } step_input;
+static int goya_checked_add(int64_t a, int64_t b, int64_t *r)
+{
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b))
+        return 1;
+    *r = a + b;
+    return 0;
+}
+int step(step_state *state, const step_input *input);
+int step(step_state *state, const step_input *input) {
+    int64_t p_delta = input->delta;
+    (void)p_delta;
+    if (((int64_t)state->enabled) != 0) {
+        int64_t t1;
+        if (goya_checked_add(state->value, p_delta, &t1)) return 1;
+        state->value = t1;
+    }
+    return 0;
+}
+"#;
+    std::fs::write(dir.path().join("step.c"), unit).unwrap();
+    let scene = format!(
+        r#"@ontology scoped_cli {{
+ @state {{ enabled: bool = true session; value: int = 0 session; }}
+ @cell root {{ id: "root"; @input amount {{ id: "amount"; text: "1"; @iden {{ label: "Amount"; }} }} @button go {{ id: "go"; text: "Go"; }} }}
+ @interaction step {{ id: "step"; trigger: button.go.activate; class: D1;
+ state {{ read enabled: bool; read value: int; write value: int; }}
+ input {{ delta: int from "amount"; }}
+ scoped c {{ unit: "step.c"; entry: "step"; sha256: "{}"; pure: absent; }} }}
+}}"#,
+        emperor::sha256_hex(unit.as_bytes())
+    );
+    let scene_path = dir.path().join("scoped.gscene");
+    std::fs::write(&scene_path, scene).unwrap();
+    let out = dir.path().join("out");
+    let out_str = out.display().to_string();
+
+    // The post-build smoke run is BLOCKED (exit 3) without a Wayland
+    // display; the build itself must still succeed.
+    let build = run(&["build", scene_path.to_str().unwrap(), "--out", &out_str]);
+    assert!(matches!(build.code, 0 | 3), "{}", build.text);
+    assert_eq!(
+        build.json["logic_sets"][0],
+        serde_json::json!({ "interaction": "step", "selected": "scoped_c" }),
+        "{}",
+        build.text
+    );
+    let stages = build.json["stages"].as_array().expect("stages");
+    assert!(stages.iter().any(|s| {
+        s["status"] == "PASS"
+            && s["detail"]
+                .as_str()
+                .is_some_and(|d| d.contains("scoped C interactions verified and compiled"))
+    }), "{}", build.text);
+
+    let app_report = |args: &[&str]| {
+        let output = std::process::Command::new(out.join("App"))
+            .args(args)
+            .env_remove("WAYLAND_DISPLAY")
+            .output()
+            .expect("run the built scoped App");
+        assert_eq!(output.status.code(), Some(0), "{}", String::from_utf8_lossy(&output.stderr));
+        let report: serde_json::Value =
+            serde_json::from_slice(&output.stdout).expect("app JSON report");
+        report
+    };
+
+    // The enabled branch adds the bound input through the native
+    // dispatcher and the write is committed only after execution succeeds.
+    let added = app_report(&["--input", "amount=2", "--exercise", "O"]);
+    assert_eq!(added["state"]["enabled"], true, "{}", added);
+    assert_eq!(added["state"]["value"], 2, "{}", added);
+    assert_eq!(
+        added["errors"].as_array().map(Vec::len),
+        Some(0),
+        "{}",
+        added
+    );
+
+    // The same binary refuses the overflow atomically: one committed
+    // activation to i64::MAX, then a refused one that leaves it unchanged.
+    let overflow = app_report(&[
+        "--input",
+        "amount=9223372036854775807",
+        "--exercise",
+        "OO",
+    ]);
+    assert_eq!(overflow["state"]["value"], 9223372036854775807i64, "{}", overflow);
+    let errors = overflow["errors"].as_array().expect("errors array");
+    assert_eq!(errors.len(), 1, "{}", overflow);
+    assert!(
+        errors[0].as_str().unwrap_or("").contains("arithmetic overflow"),
+        "{}",
+        overflow
+    );
+}
+
+/// The pure fallback is real, not just declared: a scene mixing a scoped
+/// unit (`pure: absent`) with an equivalent pure interaction
+/// (`pure: equivalent`) links only the absent unit, and the built App runs
+/// the equivalent one through the D1 VM — it must work although the native
+/// dispatcher has no binding for it, and its writes must match its `set`
+/// statements.
+#[test]
+fn mixed_scene_links_only_absent_units_and_falls_back_to_pure() {
+    let dir = tempfile::tempdir().unwrap();
+    let step_unit = r#"
+#include <stdint.h>
+typedef struct { uint8_t enabled; int64_t value; } step_state;
+typedef struct { int64_t delta; } step_input;
+static int goya_checked_add(int64_t a, int64_t b, int64_t *r)
+{
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b))
+        return 1;
+    *r = a + b;
+    return 0;
+}
+int step(step_state *state, const step_input *input);
+int step(step_state *state, const step_input *input) {
+    int64_t p_delta = input->delta;
+    (void)p_delta;
+    if (((int64_t)state->enabled) != 0) {
+        int64_t t1;
+        if (goya_checked_add(state->value, p_delta, &t1)) return 1;
+        state->value = t1;
+    }
+    return 0;
+}
+"#;
+    // Same logic as the pure `set count = count + 1;` beside it.
+    let mirror_unit = r#"
+#include <stdint.h>
+typedef struct { int64_t count; } mirror_state;
+int mirror(mirror_state *state);
+int mirror(mirror_state *state) { state->count = state->count + 1; return 0; }
+"#;
+    std::fs::write(dir.path().join("step.c"), step_unit).unwrap();
+    std::fs::write(dir.path().join("mirror.c"), mirror_unit).unwrap();
+    let scene = format!(
+        r#"@ontology scoped_mixed {{
+ @state {{ enabled: bool = true session; value: int = 0 session; count: int = 0 session; }}
+ @cell root {{ id: "root"; @input amount {{ id: "amount"; text: "2"; @iden {{ label: "Amount"; }} }} @button go {{ id: "go"; text: "Go"; remote-digit: 1; }} @button bump {{ id: "bump"; text: "Bump"; remote-digit: 2; }} }}
+ @interaction step {{ id: "step"; trigger: button.go.activate; class: D1;
+ state {{ read enabled: bool; read value: int; write value: int; }}
+ input {{ delta: int from "amount"; }}
+ scoped c {{ unit: "step.c"; entry: "step"; sha256: "{}"; pure: absent; }} }}
+ @interaction mirror {{ id: "mirror"; trigger: button.bump.activate; class: D1;
+ state {{ read count: int; write count: int; }}
+ input {{ }}
+ scoped c {{ unit: "mirror.c"; entry: "mirror"; sha256: "{}"; pure: equivalent; }}
+ set count = state.count + 1; }}
+}}"#,
+        emperor::sha256_hex(step_unit.as_bytes()),
+        emperor::sha256_hex(mirror_unit.as_bytes())
+    );
+    let scene_path = dir.path().join("mixed.gscene");
+    std::fs::write(&scene_path, scene).unwrap();
+    let out = dir.path().join("out");
+    let out_str = out.display().to_string();
+
+    let build = run(&["build", scene_path.to_str().unwrap(), "--out", &out_str]);
+    assert!(matches!(build.code, 0 | 3), "{}", build.text);
+    let logic_sets = build.json["logic_sets"].as_array().expect("logic sets");
+    let selected = |name: &str| {
+        logic_sets
+            .iter()
+            .find(|s| s["interaction"] == name)
+            .expect("interaction report")["selected"]
+            .clone()
+    };
+    assert_eq!(selected("step"), "scoped_c", "{}", build.text);
+    assert_eq!(selected("mirror"), "pure", "{}", build.text);
+    // Only the absent unit is in the archive; the equivalent one is not.
+    let manifest =
+        std::fs::read_to_string(out.join("scoped-native").join("bindings.rs")).expect("manifest");
+    assert!(manifest.contains(r#"name: "step""#), "{manifest}");
+    assert!(!manifest.contains(r#"name: "mirror""#), "{manifest}");
+
+    let output = std::process::Command::new(out.join("App"))
+        .args(["--exercise", "12"])
+        .env_remove("WAYLAND_DISPLAY")
+        .output()
+        .expect("run the built mixed App");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("app JSON report");
+    // Digit 1 fired the native step (0 + 2), digit 2 fired the pure mirror.
+    assert_eq!(report["state"]["value"], 2, "{}", report);
+    assert_eq!(report["state"]["count"], 1, "{}", report);
+    assert_eq!(
+        report["errors"].as_array().map(Vec::len),
+        Some(0),
+        "{}",
+        report
+    );
 }

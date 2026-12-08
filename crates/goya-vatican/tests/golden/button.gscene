@@ -1,0 +1,20 @@
+// Reconstructed by goya-vatican <version> from C (GSSH/7-live). Do not edit by hand:
+// rerun Vatican. Notes on what was not carried are in the reconstruction report.
+@ontology button {
+  @graphic draw_button {
+    id: "graphic.draw_button";
+    canvas: (110, 44);
+    @shape s1 { rect: (0, 0, 100, 40); fill: #0079f1; }
+    @shape s2 { rect: (0, 0, 110, 44); fill: #00e430; }
+    @shape s3 { rect: (0, 0, 95, 38); fill: #e62937; }
+    @dimension state {
+      @value v0 { hide: s2, s3; }
+      @value v1 { hide: s1, s3; }
+      @value v2 { hide: s1, s2; }
+      @value other { hide: all; }
+    }
+  }
+  @cell root {
+    id: "window.root";
+  }
+}

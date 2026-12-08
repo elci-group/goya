@@ -25,7 +25,9 @@ fn main() {
             fs::write(
                 &dest,
                 "pub fn embedded() -> Option<&'static emperor_runtime::CompiledScene> { None }\n\
-                 pub fn embedded_style() -> Option<emperor_runtime::DesktopStyle> { None }\n",
+                 pub fn embedded_style() -> Option<emperor_runtime::DesktopStyle> { None }\n\
+                 #[cfg(feature = \"scene\")]\n\
+                 pub fn embedded_scoped() -> Option<Box<dyn emperor_runtime::scene::ScopedExecutor>> { None }\n",
             )
             .expect("write embed.rs");
         }

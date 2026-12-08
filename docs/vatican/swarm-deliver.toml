@@ -1,0 +1,25 @@
+# Vatican correctness and Linux integration gate.
+[[file]]
+path = "crates/goya-vatican/src/lib.rs"
+required = true
+forbid_regex = ["TODO", "FIXME", "unimplemented!"]
+
+[[file]]
+path = "crates/goya-disparate-c/src/ast.rs"
+required = true
+
+[[command]]
+name = "Vatican, extraction, contracts and Linux target regression suites"
+cmd = ["cargo", "test", "-p", "goya-vatican", "-p", "goya-disparate-c", "-p", "goya-disparates", "-p", "goya-fair", "-p", "goya-disparate-coverage", "-p", "goya-lang", "-p", "goya-scene-graphics", "-p", "emperor", "-p", "goya-scene-runtime", "-p", "goya-scoped-runtime"]
+timeout_secs = 300
+stdout_contains = ["test result: ok"]
+
+[[command]]
+name = "Affected production crates clippy"
+cmd = ["cargo", "clippy", "-p", "goya-vatican", "-p", "goya-disparate-c", "-p", "emperor", "-p", "goya-scene-runtime", "-p", "goya-scoped-runtime", "--all-targets", "--no-deps", "--", "-D", "warnings"]
+timeout_secs = 300
+
+[[command]]
+name = "Workspace integration check"
+cmd = ["cargo", "check", "--workspace"]
+timeout_secs = 300

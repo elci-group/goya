@@ -1,0 +1,12 @@
+[package]
+name = "goya-scoped-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Isolated native bridge for statically linked Vatican scoped-C units."
+
+[dependencies]
+goya-lang.workspace = true
+goya-executable.workspace = true
+goya-scene-runtime = { path = "../goya-scene-runtime" }

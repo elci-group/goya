@@ -1,0 +1,39 @@
+// Reconstructed by goya-vatican <version> from C (GSSH/7-live). Do not edit by hand:
+// rerun Vatican. Notes on what was not carried are in the reconstruction report.
+@ontology counter {
+  @state { count: int = 0 session; }
+  @cell root {
+    id: "window.root";
+    text: "Count";
+    fill: #f5f5f5;
+    @input amount {
+      id: "window.amount";
+      text: "1";
+      position_p: (0.0625, 0.375, 0);
+      extent_p: (0.375, 0.1875, 0);
+      @iden { label: "Amount"; }
+    }
+    @button add {
+      id: "window.add";
+      text: "Add";
+      position_p: (0.5, 0.375, 0);
+      extent_p: (0.25, 0.1875, 0);
+      @iden { label: "Add"; }
+    }
+    @cell count_text {
+      id: "window.count_text";
+      text-from: state.count;
+      position_p: (0.0625, 0.6875, 0);
+      extent_p: (0.9375, 0.125, 0);
+    }
+  }
+  @interaction add {
+    id: "action.add";
+    trigger: button.add.activate;
+    class: D1;
+    state { read count: int; write count: int; }
+    input { amount: int from "window.amount"; }
+    scoped c { unit: "scoped/goya_action_add.c"; entry: "goya_action_add"; sha256: "46530fbf1ba3a5e2ded48211b99c2fae19020127dea4167bf4bf6d7e71804aca"; pure: equivalent; }
+    set count = state.count + input.amount;
+  }
+}

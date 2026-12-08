@@ -1,0 +1,20 @@
+[package]
+name = "goya-vatican"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Vatican reconstruction (VATICAN-0 §10): a raylib + raygui C program, extracted by goya-disparate-c, becomes a GSSH/7-live scene with pure D1 logic where exact and scoped C units for targets that compile C."
+
+[dependencies]
+goya-disparate-c = { path = "../goya-disparate-c" }
+goya-fair.workspace = true
+goya-lang.workspace = true
+sha2 = "0.10"
+
+[dev-dependencies]
+goya-executable.workspace = true
+goya-scene-graphics.workspace = true
+goya-gvi.workspace = true
+goya-gva.workspace = true
+goya-graphics-ir.workspace = true

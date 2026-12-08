@@ -1,0 +1,44 @@
+// Reconstructed by goya-vatican <version> from C (GSSH/7-live). Do not edit by hand:
+// rerun Vatican. Notes on what was not carried are in the reconstruction report.
+@ontology lamp {
+  @state { mode: int = 0 session; }
+  @graphic draw_lamp {
+    id: "graphic.draw_lamp";
+    canvas: (90, 90);
+    @shape s1 { rect: (10, 10, 80, 80); fill: #505050; }
+    @shape s2 { rect: (10, 10, 80, 80); fill: #00e430; }
+    @shape s3 { rect: (30, 30, 40, 40); fill: #f5f5f5; }
+    @shape s4 { rect: (10, 10, 80, 80); fill: #e62937; }
+    @dimension m {
+      @value v0 { hide: s2, s3, s4; }
+      @value v1 { hide: s1, s4; }
+      @value other { hide: s1, s2, s3; }
+    }
+  }
+  @cell root {
+    id: "window.root";
+    text: "Lamp";
+    fill: #f5f5f5;
+    @button cycle {
+      id: "window.cycle";
+      text: "Cycle";
+      position_p: (0.55, 0.25, 0);
+      extent_p: (0.4, 0.1875, 0);
+      @iden { label: "Cycle"; }
+    }
+    @cell draw_lamp_view {
+      id: "window.draw_lamp_view";
+      position_p: (0.0, 0.0, 0);
+      extent_p: (0.45, 0.5625, 0);
+      @draw draw_lamp { m: "v0" when state.mode is 0; m: "v1" when state.mode is 1; m: "v1" when state.mode is 2; m: "other"; }
+    }
+  }
+  @interaction cycle {
+    id: "action.cycle";
+    trigger: button.cycle.activate;
+    class: D1;
+    state { read mode: int; write mode: int; }
+    input { }
+    scoped c { unit: "scoped/goya_action_cycle.c"; entry: "goya_action_cycle"; sha256: "e9411323aa6e44e7633d9708510d395dae8dc52d53222f7893fb4ae9310a0112"; pure: absent; }
+  }
+}
