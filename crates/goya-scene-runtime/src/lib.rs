@@ -105,6 +105,11 @@ struct DrawState {
 /// It returns only declared writes; the scene validates them before its
 /// normal durable-save and atomic-commit path. The default runtime has none.
 pub trait ScopedExecutor {
+    /// The GSSH platform the executor's units were compiled for. Scoped
+    /// logic is selected only when the platform admits scoped C
+    /// (`goya_lang::platform_admits_scoped_c`): hosts never widen the
+    /// GSSH/7 table, so an executor on `browser` or `webos` is ignored.
+    fn platform(&self) -> &'static str;
     fn execute(
         &self,
         interaction: &goya_lang::InteractionDecl,
@@ -349,10 +354,14 @@ impl Scene {
     }
 
     pub fn from_parsed_with_scoped(parsed: ParsedScene, spec: &SceneSpec, width: u32, height: u32, executor: Option<Box<dyn ScopedExecutor>>) -> Result<Scene, String> {
-        // Shared by Linux and webOS hosts: only a host that installs the
-        // scoped executor may run an absent pure set. Platform toolchain
-        // eligibility alone must never make that set runnable here.
-        let target = goya_lang::TargetLogic { scoped_c: executor.is_some(), prefer: goya_lang::Preference::Pure };
+        // Shared by Linux and webOS hosts. Scoped logic needs both an
+        // installed executor and a platform the GSSH/7 table admits: platform
+        // eligibility alone must never make an absent pure set runnable, and
+        // an installed executor must never widen the table.
+        let scoped_c = executor
+            .as_ref()
+            .is_some_and(|e| goya_lang::platform_admits_scoped_c(e.platform()) == Some(true));
+        let target = goya_lang::TargetLogic { scoped_c, prefer: goya_lang::Preference::Pure };
         let mut pure_scene = parsed.scene.clone();
         pure_scene.interactions.clear();
         let mut actions = HashMap::new();

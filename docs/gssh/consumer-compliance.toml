@@ -1,0 +1,371 @@
+# Register of the GSSH compliance envelope, GSSH-COMPLIANCE/1
+# (docs/gssh/GSSH-COMPLIANCE-1.md, decision D22). A row is inventory evidence,
+# not a compliance pass. Complete owners and semantic/refusal matrices in W3.
+#
+# logic_sets (GSSH/7, D21) is required on every row whose source admits GSSH/7
+# or selects a logic set: provider | producer | compile | dispatch | pure_only.
+# compile and producer rows must verify units by sha256 (GY-E1029); dispatch
+# rows name the compile row that builds their bridge. A consumer without the
+# field admits only profiles before GSSH/7 and refuses a scoped block with
+# GY-E1026 at admission.
+
+[[consumer]]
+id = "emperor"
+source_root = "crates/emperor"
+owner = "Emperor maintainers"
+profile = "GSSH/1 and GSSH/4 platform-exception routing; GSSH/7 and GSSH/7-live scene apps (linux)"
+desktop_target = true
+window_controls_gap = "goya-ggm and assets/window-controls are not on this line (uncommitted on diablos/phase0); scene apps are not gallery-linked"
+logic_sets = "compile"
+status = "partial"
+admitted_subset = "Interactive/native lowering subsets; GSSH/7 scene apps select with TargetLogic::for_platform(linux, Pure), verify each selected unit and link the scoped units into a static bridge (goya-scoped-runtime)"
+refusal = "Documented per target; a unit whose bytes differ from sha256 is GY-E1029 before compilation; verify complete source-span coverage in W3"
+evidence = ["crates/emperor/src/lower.rs", "crates/emperor/src/scene_build.rs", "crates/emperor/src/scoped_build.rs", "crates/emperor/tests/cli.rs", "docs/emperor/gap-ledger.md"]
+
+[[consumer]]
+id = "goya-avr-rugid"
+source_root = "crates/goya-avr-rugid"
+owner = "AVR/Rugid maintainers"
+profile = "GSSH/4 spatial scene integration fixtures"
+status = "partial"
+admitted_subset = "Spatial and navigation fixtures; full target matrix open"
+refusal = "Target-specific; exact source-span inventory pending"
+evidence = ["crates/goya-avr-rugid/tests/spatial_scene.rs", "crates/goya-avr-rugid/tests/navigation_bridge.rs"]
+
+[[consumer]]
+id = "goya-caprichios"
+source_root = "crates/goya-caprichios"
+owner = "Caprichios maintainers"
+profile = "GSSH/6 capability-resolution Candidate (D18, D19)"
+status = "partial"
+admitted_subset = "Capability family negotiation for platform exception rules"
+refusal = "Resolver emits GY-E1023 through GY-E1025; D19 family obligations remain under audit"
+evidence = ["crates/goya-caprichios/src/gssh6_caprichio/mod.rs", "crates/goya-caprichios/ROADMAP.md"]
+
+[[consumer]]
+id = "goya-injerto"
+source_root = "crates/goya-injerto"
+owner = "Injerto maintainers"
+profile = "GSSH/1 and GSSH/3 layout fixtures"
+status = "partial"
+admitted_subset = "Deterministic reference layout"
+refusal = "Profile-specific strict admission"
+evidence = ["crates/goya-injerto/tests/layout.rs", "crates/goya-injerto/README.md"]
+
+[[consumer]]
+id = "goya-lang"
+source_root = "crates/goya-lang"
+owner = "GY-LANG maintainers"
+profile = "Provider: GSSH/1 through GSSH/4-live, GSSH/5 and GSSH/5-live (Candidate), GSSH/7 and GSSH/7-live; GSSH/6 adds no admission"
+logic_sets = "provider"
+status = "provider"
+admitted_subset = "Strict parser, source map, handoff and profile diagnostics; GSSH/7 logic-set selection (logic_set::select) and unit verification (logic_set::verify_unit)"
+refusal = "Strict errors carry UTF-8 byte spans; GY-E1026/GY-E1027 at the scoped block, GY-E1028/GY-E1029 as LogicSetRefusal; shared profile oracle for GSSH/3 through GSSH/5 incomplete on this line"
+evidence = ["crates/goya-lang/src/handoff.rs", "crates/goya-lang/src/logic_set.rs", "crates/goya-lang/tests/strict_corpus.rs", "crates/goya-lang/tests/gssh7_corpus.rs", "docs/gssh/GSSH-7.md"]
+
+[[consumer]]
+id = "goya-manuscrito"
+source_root = "crates/goya-manuscrito"
+owner = "Manuscrito maintainers"
+profile = "Analysis tool comparing maintained GSSH profiles; no scene admission"
+status = "partial"
+admitted_subset = "Static capability comparison against documented GY-LANG/GSSH model"
+refusal = "Analysis-only output; not a scene compiler or semantic equivalence claim"
+evidence = ["crates/goya-manuscrito/src/main.rs", "docs/cortados/README.md"]
+
+[[consumer]]
+id = "goya-parity"
+source_root = "crates/goya-parity"
+owner = "Parity maintainers"
+profile = "GSSH/1 and GSSH/3 fixtures"
+status = "partial"
+admitted_subset = "Cross-target parity runner fixtures"
+refusal = "Profile-specific; consumer-wide refusal matrix pending"
+evidence = ["crates/goya-parity/src/run.rs", "docs/parity/aragon-parity-sprint.md"]
+
+[[consumer]]
+id = "goya-resolver"
+source_root = "crates/goya-resolver"
+owner = "Resolver maintainers"
+profile = "GSSH/1 through GSSH/4-live"
+status = "partial"
+admitted_subset = "Resolver runtime admission and execution profiles"
+refusal = "Runtime load refuses platform exceptions it cannot resolve; the GSSH/6 capability preflight is uncommitted on diablos/phase0 and not on this line; GSSH/7 scenes are refused (GY-E1026)"
+evidence = ["crates/goya-resolver/src/admission.rs", "crates/goya-resolver/tests/targets.rs", "docs/cortados/README.md"]
+
+[[consumer]]
+id = "aragon-android"
+source_root = "crates/goya-sdk"
+owner = "Aragon maintainers"
+profile = "GSSH/3 and GSSH/4; Android scene compiler subset"
+status = "partial"
+admitted_subset = "Android scene compilation and explicit construct refusals"
+refusal = "Some live bindings and target features remain refused"
+evidence = ["crates/goya-sdk/src/android_scene.rs", "docs/aragon/release-readiness.md"]
+
+[[consumer]]
+id = "goya-sdk-previews"
+source_root = "crates/goya-sdk"
+owner = "Goya SDK maintainers"
+profile = "GSSH/1 static-text, root-button, and D1 preview paths"
+status = "pinned"
+admitted_subset = "Narrow preview fixtures retained for recorded APK qualification artifacts"
+refusal = "Legacy preview entry points use strict GSSH/1 admission"
+evidence = ["crates/goya-sdk/src/android_button_preview.rs", "crates/goya-sdk/src/android_d1_runtime.rs"]
+
+[[consumer]]
+id = "nevada-android-tv"
+source_root = "crates/goya-sdk"
+owner = "Nevada maintainers"
+profile = "GSSH/4; Android TV scene compiler subset"
+status = "partial"
+admitted_subset = "Fixed Android TV viewport, supported interactions and D-pad focus"
+refusal = "Scroll, draft intents, D2 and optional OEM routes remain outside the compiler surface"
+evidence = ["crates/goya-sdk/src/nevada_scene.rs", "docs/nevada/roadmap.md", "docs/nevada/NEVADA-3.md"]
+
+[[consumer]]
+id = "maja"
+source_root = "crates/maja"
+owner = "Maja maintainers"
+profile = "GSSH/4 and GSSH/4-live via web profiles"
+status = "partial"
+admitted_subset = "Browser interactive profiles and runtime scenarios"
+refusal = "Feature-specific; consolidate exact refusals in W3"
+evidence = ["crates/maja/tests/interactive.rs", "docs/maja/gap-ledger.md"]
+
+[[consumer]]
+id = "maja-browser-conformance"
+source_root = "tests/maja/browsers"
+owner = "Maja maintainers"
+profile = "GSSH/4-live browser scenarios"
+status = "partial"
+admitted_subset = "Browser runtime behavior including live bindings and persistence ordering"
+refusal = "Browser observations do not establish native platform qualification"
+evidence = ["tests/maja/browsers/maja_browser.py", "docs/maja/gap-ledger.md"]
+
+[[consumer]]
+id = "maja-runtime"
+source_root = "crates/maja-runtime"
+owner = "Maja runtime maintainers"
+profile = "GSSH/2+ D1 runtime conformance inputs"
+status = "partial"
+admitted_subset = "D1 deterministic runtime and differential fixtures"
+refusal = "Test/runtime boundary; profile matrix pending"
+evidence = ["crates/maja-runtime/tests/d1_differential.rs", "docs/maja/gap-ledger.md"]
+
+[[consumer]]
+id = "maja-semantic"
+source_root = "crates/maja-semantic"
+owner = "Maja semantic maintainers"
+profile = "GSSH/4 and GSSH/4-live"
+status = "implemented"
+admitted_subset = "Web semantic IR, bindings, persistence and accessibility"
+refusal = "Unsupported declarations refused during strict admission/lowering"
+evidence = ["crates/maja-semantic/src/interactive.rs", "docs/maja/interactive-profile.md"]
+
+[[consumer]]
+id = "neptune"
+source_root = "crates/neptune"
+owner = "Neptune maintainers"
+profile = "GSSH/3 with GSSH/4 fallback"
+status = "partial"
+admitted_subset = "Swift preview and native scene subset"
+refusal = "Swift toolchain/platform qualification and full subset evidence pending"
+evidence = ["crates/neptune/src/lib.rs", "docs/neptune-roadmap.md"]
+
+[[consumer]]
+id = "arachnid-webos"
+source_root = "arachnid/crates/arachnid"
+external_checkout = true
+owner = "Arachnid maintainers"
+profile = "GSSH/3-live; GSSH/4-live for platform-scoped sources"
+status = "blocked"
+admitted_subset = "webOS compiler and target-scoped exception handling"
+refusal = "GSSH/6 negotiation and project-wide conformance evidence remain open; nested tree is modified"
+evidence = ["arachnid/crates/arachnid/src/ontology.rs", "arachnid/docs/arachnid/ARACHNID-1.md"]
+
+[[consumer]]
+id = "arachnid-aragon-android"
+source_root = "arachnid/crates/goya-sdk"
+external_checkout = true
+owner = "Arachnid Aragon maintainers"
+profile = "GSSH/3"
+status = "blocked"
+admitted_subset = "Nested repository Android scene compiler"
+refusal = "Keep separate from root goya-sdk GSSH/4 implementation; full evidence audit pending"
+evidence = ["arachnid/crates/goya-sdk/src/android_scene.rs", "arachnid/docs/aragon/android-scene.md"]
+
+[[consumer]]
+id = "arachnid-emperor-mirror"
+source_root = "arachnid/crates/emperor"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH/1 and platform-scoped newer profiles; verify against current nested code"
+status = "blocked"
+admitted_subset = "Nested Emperor mirror; active subset requires repository owner review"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/emperor/src/lib.rs", "arachnid/docs/contracts.md"]
+
+[[consumer]]
+id = "arachnid-goya-lang-mirror"
+source_root = "arachnid/crates/goya-lang"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH provider mirror; verify supported API range from nested source"
+status = "blocked"
+admitted_subset = "Nested strict parser and handoff mirror"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/goya-lang/src/handoff.rs", "arachnid/crates/goya-lang/src/lib.rs"]
+
+[[consumer]]
+id = "arachnid-goya-parity-mirror"
+source_root = "arachnid/crates/goya-parity"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH/1 and GSSH/3; verify against current nested code"
+status = "blocked"
+admitted_subset = "Nested parity client mirror"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/goya-parity/src/lib.rs", "arachnid/crates/goya-parity/src/run.rs"]
+
+[[consumer]]
+id = "arachnid-maja-runtime-mirror"
+source_root = "arachnid/crates/maja-runtime"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH/1 differential runtime mirror"
+status = "blocked"
+admitted_subset = "Nested deterministic runtime fixtures"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/maja-runtime/src/lib.rs", "arachnid/crates/maja-runtime/tests/codegen.rs"]
+
+[[consumer]]
+id = "arachnid-maja-semantic-mirror"
+source_root = "arachnid/crates/maja-semantic"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH/1 through interactive GSSH profiles; verify against nested source"
+status = "blocked"
+admitted_subset = "Nested semantic adapter mirror"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/maja-semantic/src/lib.rs", "arachnid/crates/maja-semantic/Cargo.toml"]
+
+[[consumer]]
+id = "arachnid-neptune-mirror"
+source_root = "arachnid/crates/neptune"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH/3 and GSSH/4 fallback; verify against current nested code"
+status = "blocked"
+admitted_subset = "Nested Neptune preview/compiler mirror"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/neptune/src/lib.rs", "arachnid/docs/neptune-roadmap.md"]
+
+[[consumer]]
+id = "arachnid-sash-mirror"
+source_root = "arachnid/crates/sash"
+external_checkout = true
+owner = "Arachnid mirror maintainers"
+profile = "GSSH/1 and platform-scoped newer profiles; verify against current nested code"
+status = "blocked"
+admitted_subset = "Nested Sash target mirror"
+refusal = "Cannot claim compliance while the nested checkout is modified and unaudited"
+evidence = ["arachnid/crates/sash/src/lib.rs", "arachnid/docs/sash/gap-ledger.md"]
+
+[[consumer]]
+id = "calamares-goya-scene-checker"
+source_root = "integrations/calamares/upstream/goya"
+external_checkout = true
+owner = "Calamares integration maintainers"
+profile = "GSSH/4 static scene checker"
+status = "blocked"
+admitted_subset = "Strict scene check and reference layout artifact"
+refusal = "External gitlink source may be unavailable in CI; static layout output has no runtime or native qualification claim"
+evidence = ["integrations/calamares/upstream/goya/src/main.rs", "integrations/calamares/upstream/goya/README.md"]
+
+[[consumer]]
+id = "maja-differential-harness"
+source_root = "tests/maja/differential"
+owner = "Maja maintainers"
+profile = "GSSH/1 and GSSH/2 differential conformance client"
+status = "pinned"
+admitted_subset = "D1 input fixtures used for reference runtime comparison"
+refusal = "Intentionally tests the stable GSSH/1 subset only"
+evidence = ["tests/maja/differential/tests/d1.rs", "tests/maja/README.md"]
+
+[[consumer]]
+id = "sash"
+source_root = "crates/sash"
+owner = "Sash maintainers"
+profile = "GSSH/1 legacy, GSSH/3 viewport static, GSSH/4 exception/identity/persistence, GSSH/4-live counter"
+desktop_target = true
+window_controls_gap = "Sash is not wired to goya-ggm's linker, and goya-ggm is not on this line"
+status = "partial"
+admitted_subset = "Static and interactive Windows scenes; GSSH/7 not admitted (windows is scoped-C eligible, so adoption is open)"
+refusal = "Durable state and other unsupported target features are refused"
+evidence = ["crates/sash/src/admit.rs", "docs/sash/gap-ledger.md"]
+
+[[consumer]]
+id = "goya-scene-runtime"
+source_root = "crates/goya-scene-runtime"
+owner = "Scene runtime maintainers"
+profile = "GSSH/4, GSSH/4-live, GSSH/7 and GSSH/7-live (shared by Linux and webOS hosts)"
+logic_sets = "dispatch"
+bridge = "emperor"
+status = "partial"
+admitted_subset = "Interactive scene runtime; pure sets run on the D1 VM, scoped sets dispatch to an installed ScopedExecutor and commit transactionally"
+refusal = "GY-E1028 when an interaction is pure: absent and no executor is installed; eligibility follows the installed executor, not platform_admits_scoped_c (GSSH-7-rollout R3)"
+evidence = ["crates/goya-scene-runtime/src/lib.rs", "crates/goya-scene-runtime/src/vatican_tests.rs"]
+
+[[consumer]]
+id = "goya-scoped-runtime"
+source_root = "crates/goya-scoped-runtime"
+owner = "Emperor maintainers"
+profile = "GSSH/7-live scoped units (GY-SCOPED-C/0), linked by Emperor"
+logic_sets = "dispatch"
+bridge = "emperor"
+status = "partial"
+admitted_subset = "Static native bridge for units Emperor selected and verified; checks slice lengths, booleans and read-only keys and returns declared writes only"
+refusal = "Nonzero unit return (overflow 1, division by zero 2) refuses the transition"
+evidence = ["crates/goya-scoped-runtime/src/lib.rs", "crates/goya-scoped-runtime/tests/native_benchmark.rs"]
+
+[[consumer]]
+id = "goya-vatican"
+source_root = "crates/goya-vatican"
+owner = "Disparates maintainers"
+profile = "Producer: GSSH/7-live scenes with scoped C (D20, D21), checked by admit_v7_live"
+logic_sets = "producer"
+status = "partial"
+admitted_subset = "C/raylib corpus VAT-B01 to VAT-B04: state int/bool, D1-shaped bodies (pure: equivalent), other bodies (pure: absent), rectangle draw switches"
+refusal = "Undetermined C constructs are reported by FAIR/2 reason code and not emitted; pure: equivalent is emitted only for D1-shaped bodies and tested differentially"
+evidence = ["crates/goya-vatican/src/lib.rs", "crates/goya-vatican/tests/reconstruct.rs", "docs/vatican/VATICAN-0.md"]
+
+[[consumer]]
+id = "arachnid"
+source_root = "crates/arachnid"
+owner = "Arachnid maintainers"
+profile = "GSSH/3, GSSH/3-live and GSSH/4-live (webOS TV compiler)"
+status = "partial"
+admitted_subset = "webOS TV scenes and launcher; webos is not scoped-C eligible"
+refusal = "Profile-specific strict admission; GSSH/7 scenes are refused (GY-E1026); target matrix open"
+evidence = ["crates/arachnid/src/ontology.rs", "crates/arachnid/src/apps.rs", "crates/arachnid/src/lanlink.rs"]
+
+[[consumer]]
+id = "goya-scene-graphics"
+source_root = "crates/goya-scene-graphics"
+owner = "Goya graphics maintainers"
+profile = "GSSH/4-live @graphic declarations"
+status = "partial"
+admitted_subset = "@graphic lowered to GY-GVI/0 inventories"
+refusal = "Profile-specific strict admission; GSSH/7 scenes are refused (GY-E1026)"
+evidence = ["crates/goya-scene-graphics/src/lib.rs"]
+
+[[consumer]]
+id = "goya-viuda"
+source_root = "crates/goya-viuda"
+owner = "Viuda maintainers"
+profile = "GSSH/4 and GSSH/4-live (webOS-native interpretation)"
+status = "partial"
+admitted_subset = "Admitted .gscene apps over GY-RESOLVER/0.1 on webOS"
+refusal = "Profile-specific strict admission; GSSH/7 scenes are refused (GY-E1026); webos is not scoped-C eligible"
+evidence = ["crates/goya-viuda/src/lib.rs"]

@@ -628,3 +628,33 @@ verification (`GY-E1029`) and the GY-SCOPED-C/0 calling convention are in
 ("Approve and continue" after VATICAN-0 §11). Its platform table remains
 fixed: browser and webOS do not admit scoped C. The register gains
 `MAPPED_TO_SCOPED_C_LOGIC` for functions in the scoped subset.
+
+## D22 — The compliance envelope takes no profile number
+
+**Decision** (project owner, 8 December 2026). The project-wide consumer
+compliance envelope, drafted on `diablos/phase0` on 30 November 2026 as
+"GSSH/6", is renamed **GSSH-COMPLIANCE/1**
+([GSSH-COMPLIANCE-1.md](GSSH-COMPLIANCE-1.md)).
+
+The draft was written on a branch that had not yet received the 29 November
+renumbering. On that branch, GSSH/5 was capability resolution, so the
+envelope took the next number, 6. On this line, GSSH/6 is capability
+resolution (D18, D19) and GSSH/7 is scoped logic sets (D21). The number 6 was
+therefore used twice.
+
+The envelope adds no syntax and changes no admission rule, so it is not a
+language profile. Giving it a number would let a reader take a compliance
+report for a parser profile, and every later profile would have to skip a
+number.
+
+Effects:
+* No GSSH profile number is reserved for compliance. Profile numbers stay
+  for language and resolver profiles.
+* In the draft, references to "GSSH/5 capability resolution", D16, D17,
+  `gssh5_caprichio` and `GY-E1020` to `GY-E1022` mean GSSH/6, D18, D19,
+  `gssh6_caprichio` and `GY-E1023` to `GY-E1025`.
+* The register (`consumer-compliance.toml`) gains a GSSH/7 logic-set
+  dimension (`logic_sets`). A desktop row whose window-control assembly is
+  not on this line names it with `window_controls_gap`.
+* The decision numbers of the draft (its D18) do not carry over. This is
+  D22.

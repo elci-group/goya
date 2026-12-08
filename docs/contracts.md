@@ -416,7 +416,8 @@ Specification: [`docs/gssh/GSSH-2.md`](gssh/GSSH-2.md); decisions:
 
 ## GSSH/7 — Scoped logic sets (`crates/goya-lang`)
 
-Status: Candidate, 2026-12-02, from owner decisions D20 (C `int` widens
+Status: **Approved** by the owner, 2026-12-02 ("Approve and continue"
+after VATICAN-0 §11), from owner decisions D20 (C `int` widens
 to the scene integer) and D21 (Vatican produces pure and scoped C logic,
 and each compiler uses the set that fits its target). Specification:
 [`docs/gssh/GSSH-7.md`](gssh/GSSH-7.md).
@@ -434,9 +435,32 @@ and each compiler uses the set that fits its target). Specification:
   keys, checked arithmetic, return 0/1/2, scratch-copy commit.
 - Producer: `crates/goya-vatican` (C → GSSH/7-live scene + units;
   [VATICAN-0](vatican/VATICAN-0.md) §10).
-- Conformance: `crates/goya-lang/src/logic_set.rs` tests and
+- Conformance: `crates/goya-lang/tests/gssh7_corpus.rs` (the shared strict
+  corpus: exact-span `GY-E1026`/`GY-E1027` under every profile, the full
+  9-platform selection table, `GY-E1029`, byte-deletion determinism), the
+  `crates/goya-lang/src/logic_set.rs` tests and
   `crates/goya-vatican/tests/reconstruct.rs` (admission, selection, strict
   C99 compile, scope re-extraction, D1-vs-C differential).
+- Hosts never widen the table: `goya-scene-runtime` runs scoped logic only
+  for an installed `ScopedExecutor` whose `platform()` admits scoped C.
+- Consumer roll-out: [`docs/gssh/GSSH-7-rollout.md`](gssh/GSSH-7-rollout.md).
+
+## GSSH-COMPLIANCE/1 — the GSSH compliance envelope (`scripts/gssh_compliance.py`)
+
+Status: Candidate (D22, 2026-12-08). Not a language profile: no syntax, no
+admission change. Specification:
+[`docs/gssh/GSSH-COMPLIANCE-1.md`](gssh/GSSH-COMPLIANCE-1.md); register
+[`docs/gssh/consumer-compliance.toml`](gssh/consumer-compliance.toml).
+
+- Every Rust root that calls a strict admission or GSSH/7 selection API has
+  a register row; evidence paths exist and stay inside the repository.
+- GSSH/7 rows declare `logic_sets` (`provider`, `producer`, `compile`,
+  `dispatch`, `pure_only`); `compile` and `producer` rows must verify units
+  by digest; `dispatch` rows name their `compile` bridge.
+- Desktop rows carry `window_controls` evidence or a named
+  `window_controls_gap` (and then stay partial or blocked).
+- Conformance: `scripts/test_gssh_compliance.py` (12 tests), run in CI with
+  the validator. A passing validator is not a compliance pass.
 
 ## GY-INTENT/1-draft — Quitasol intent declarations (`crates/goya-lang` + `crates/quitasol-semantic`)
 

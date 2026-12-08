@@ -42,7 +42,7 @@ pub const CONTRACT_V4_LIVE: &str = "GSSH/4-live";
 pub const CONTRACT_V5: &str = "GSSH/5";
 /// GSSH/5 with live bindings.
 pub const CONTRACT_V5_LIVE: &str = "GSSH/5-live";
-/// GSSH/4 with scoped C logic sets (decision D21). Candidate.
+/// GSSH/4 with scoped C logic sets (decision D21). Approved.
 pub const CONTRACT_V7: &str = "GSSH/7";
 /// GSSH/7 with live bindings.
 pub const CONTRACT_V7_LIVE: &str = "GSSH/7-live";
@@ -331,7 +331,7 @@ pub fn admit_v5_live(source: &str) -> Result<SemanticHandoffV2, StrictParseError
     ))
 }
 
-/// Admit GSSH/7 (decision D21, Candidate): GSSH/4 plus scoped C logic
+/// Admit GSSH/7 (decision D21, approved): GSSH/4 plus scoped C logic
 /// sets. A target selects a logic set per interaction with
 /// [`crate::logic_set::select`].
 pub fn admit_v7(source: &str) -> Result<SemanticHandoffV2, StrictParseError> {

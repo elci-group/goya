@@ -729,7 +729,7 @@ enum Profile {
     Gssh5,
     /// GSSH/5 plus the live bindings of GSSH/4-live.
     Gssh5Live,
-    /// GSSH/4 plus scoped C logic sets (decision D21). Candidate.
+    /// GSSH/4 plus scoped C logic sets (decision D21). Approved.
     Gssh7,
     /// GSSH/4-live plus scoped C logic sets.
     Gssh7Live,
@@ -886,7 +886,7 @@ pub fn parse_strict_gssh5_live(source: &str) -> Result<ParsedScene, StrictParseE
     Ok(parsed)
 }
 
-/// Strict GSSH/7 admission (decision D21, Candidate): everything
+/// Strict GSSH/7 admission (decision D21, approved): everything
 /// [`parse_strict_gssh4`] admits and checks, plus scoped C logic sets.
 /// A malformed `scoped c` block is `GY-E1027`; earlier profiles refuse any
 /// scoped block with `GY-E1026`.

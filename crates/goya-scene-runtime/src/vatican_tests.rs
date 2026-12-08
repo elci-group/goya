@@ -68,6 +68,9 @@ fn scoped_only_scene_requires_an_executor_even_after_host_admission() {
 
 struct Executor(u8);
 impl ScopedExecutor for Executor {
+    fn platform(&self) -> &'static str {
+        "linux"
+    }
     fn execute(
         &self,
         _: &goya_lang::InteractionDecl,
@@ -89,6 +92,33 @@ impl ScopedExecutor for Executor {
             .into()),
             _ => Err("scoped C refused overflow".into()),
         }
+    }
+}
+
+/// An executor on a platform outside the GSSH/7 scoped-C table is ignored:
+/// the host cannot widen the table by installing one.
+struct WebExecutor(&'static str);
+impl ScopedExecutor for WebExecutor {
+    fn platform(&self) -> &'static str {
+        self.0
+    }
+    fn execute(
+        &self,
+        _: &goya_lang::InteractionDecl,
+        _: &BTreeMap<String, D1Value>,
+        _: &BTreeMap<String, D1Value>,
+    ) -> Result<BTreeMap<String, D1Value>, String> {
+        panic!("an ineligible executor must never run")
+    }
+}
+
+#[test]
+fn executors_on_ineligible_platforms_do_not_widen_the_table() {
+    for platform in ["browser", "webos", "amiga"] {
+        let error = Scene::new_with_scoped(&spec(SCOPED), 100, 100, Some(Box::new(WebExecutor(platform))))
+            .err()
+            .unwrap();
+        assert!(error.contains("GY-E1028"), "{platform}: {error}");
     }
 }
 

@@ -1,4 +1,4 @@
-//! Logic-set selection for GSSH/7 interactions (decision D21, Candidate).
+//! Logic-set selection for GSSH/7 interactions (decision D21, approved 2 December 2026).
 //!
 //! A GSSH/7 interaction may carry two logic sets: the pure `set`
 //! statements, which every target can run on the D1 VM, and a scoped C

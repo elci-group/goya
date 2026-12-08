@@ -132,6 +132,10 @@ fn dispatch(index: usize, state: &[i64], inputs: &[i64]) -> Result<Vec<i64>, Str
 }
 
 impl ScopedExecutor for NativeExecutor {
+    /// Emperor links these units for its Linux desktop target.
+    fn platform(&self) -> &'static str {
+        "linux"
+    }
     fn execute(
         &self,
         interaction: &InteractionDecl,

@@ -29,6 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate GSSH consumer register (GSSH-COMPLIANCE/1)
+        run: |
+          python3 -m unittest discover -s scripts -p test_gssh_compliance.py -v
+          python3 scripts/gssh_compliance.py
       - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: clippy, rustfmt
