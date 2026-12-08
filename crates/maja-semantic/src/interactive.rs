@@ -184,13 +184,25 @@ fn refuse(message: impl Into<String>, range: Option<SourceRange>) -> Diagnostic 
 }
 
 /// Admit under the latest profile: GSSH/4, or GSSH/4-live when `live`
-/// (decisions D12, D15). Earlier profiles are not tried.
+/// (decisions D12, D15). Earlier profiles are not tried. A scene that carries
+/// scoped logic (`GY-E1026`) is admitted under GSSH/7 or GSSH/7-live (D21),
+/// so every GSSH/4 scene keeps its GSSH/4 handoff. The browser runs only
+/// pure logic sets: see the selection in `admit_local_interactive`.
 fn admit_browser(source: &str, live: bool) -> Result<SemanticHandoffV2, Diagnostic> {
-    use goya_lang::handoff::{admit_v4, admit_v4_live};
-    let handoff = if live {
+    use goya_lang::handoff::{admit_v4, admit_v4_live, admit_v7, admit_v7_live};
+    let handoff = match if live {
         admit_v4_live(source)
     } else {
         admit_v4(source)
+    } {
+        Err(e) if e.code == "GY-E1026" => {
+            if live {
+                admit_v7_live(source)
+            } else {
+                admit_v7(source)
+            }
+        }
+        other => other,
     }
     .map_err(Diagnostic::from)?;
     let exceptions = handoff.platform_exceptions().iter().map(|rule| {
@@ -303,6 +315,9 @@ pub fn admit_local_interactive(
             "iden" => true,
             // Initial desktop state. Omission has no entry and is fullscreen (D16).
             "desktop" => true,
+            // GSSH/7 scoped logic: the logic set is selected in step 3, and
+            // the browser never loads a unit (D21).
+            "scoped" => true,
             // Live profile only: the parser refuses these on v2 (`GY-E1012`).
             "graphic" | "draw" => true,
             "property" => {
@@ -536,7 +551,23 @@ pub fn admit_local_interactive(
             range: handoff.origin(&Origin::State(key.to_owned())),
         });
     }
+    // GSSH/7 (D21): `browser` cannot use scoped C, so an interaction runs
+    // its pure set, or is refused with GY-E1028 at its scoped block when it
+    // has none (`pure: absent`). The unit is never shipped.
+    let browser = goya_lang::TargetLogic::for_platform("browser", goya_lang::Preference::Pure)
+        .expect("browser is a GSSH platform");
     for interaction in &scene.interactions {
+        match goya_lang::select_logic_set(interaction, browser) {
+            Ok(goya_lang::LogicSet::Pure(_)) => {}
+            Ok(goya_lang::LogicSet::ScopedC(_)) => unreachable!("browser cannot use scoped C"),
+            Err(refusal) => {
+                return Err(Diagnostic {
+                    code: refusal.code(),
+                    message: refusal.to_string(),
+                    range: interaction.scoped.as_ref().map(|scoped| scoped.range),
+                })
+            }
+        }
         if interaction.class == InteractionClass::D2 {
             return Err(refuse(
                 "D2 interactions (no browser capability adapters)",
@@ -639,6 +670,34 @@ mod tests {
     use goya_lang::StateLifetime;
 
     pub const COUNTER: &str = include_str!("../../../fixtures/nevada/counter.gscene");
+    /// Vatican's VAT-B01 reconstruction: GSSH/7-live, `pure: equivalent`.
+    const VATICAN_COUNTER: &str = include_str!("../../goya-vatican/tests/golden/counter.gscene");
+
+    #[test]
+    fn gssh7_scenes_run_their_pure_set_and_absent_pure_logic_is_refused() {
+        // GSSH/4 scenes keep their GSSH/4 handoff.
+        assert_eq!(admit_browser(COUNTER, false).unwrap().contract(), "GSSH/4");
+        let ir = admit_local_interactive(VATICAN_COUNTER, LIVE_PROFILE).unwrap();
+        assert_eq!(ir.handoff().contract(), "GSSH/7-live");
+        // The pure set compiles for the D1 runtime.
+        assert_eq!(goya_lang::compile_d1_interactions(&ir.handoff().parsed().scene).unwrap().len(), 1);
+        // v2 has no live bindings: refused for text-from, not for the block.
+        assert_eq!(admit_local_interactive(VATICAN_COUNTER, INTERACTIVE_PROFILE).unwrap_err().code, "GY-E1012");
+
+        let block_start = VATICAN_COUNTER.find("scoped c {").unwrap();
+        let block_end = block_start + VATICAN_COUNTER[block_start..].find("; }").unwrap() + 3;
+        let absent = VATICAN_COUNTER
+            .replace("pure: equivalent; }", "pure: absent; }")
+            .replace("    set count = state.count + input.amount;\n", "");
+        let error = admit_local_interactive(&absent, LIVE_PROFILE).unwrap_err();
+        assert_eq!(error.code, "GY-E1028", "{error}");
+        let range = error.range.unwrap();
+        assert_eq!(&absent[range.start..range.end], &VATICAN_COUNTER[block_start..block_end].replace("equivalent", "absent"));
+
+        // Malformed blocks are still admission errors.
+        let bad = VATICAN_COUNTER.replace("scoped/goya_action_add.c", "../x.c");
+        assert_eq!(admit_local_interactive(&bad, LIVE_PROFILE).unwrap_err().code, "GY-E1027");
+    }
 
     #[test]
     fn browser_admits_the_latest_profile_and_refuses_scoped_rules() {

@@ -6,7 +6,9 @@ production or release qualification. It builds on the GSSH/2 handoff
 2026, through the latest profile, GSSH/4 (GSSH/4-live for `v3`), decision
 D15. GSSH/3 scenes without GSSH/4 constructs are valid GSSH/4 unless they
 have an `@input`, which now needs an `@iden` (decision D14). The
-manifest's `handoff` names the contract used. M2 is not closed by this profile
+manifest's `handoff` names the contract used. A scene that carries GSSH/7
+scoped logic is admitted under GSSH/7 (GSSH/7-live for `v3`) and runs its
+pure set only (decision D21; see the `scoped c` row below). M2 is not closed by this profile
 ([wave 3](wave-3.md#status-21-november-2026)).
 
 ```sh
@@ -45,6 +47,7 @@ errors before parsing.
 | `@persistence` (GSSH/4) | Selects the browser store: `browser.local-storage.v1` (the default) or `browser.indexeddb.v1`, and the `migration` rule for the browser (default `copy`); other platforms' entries are ignored | Decisions D11, D13 |
 | `@iden` (GSSH/4, required on `@input`) | `label` → `aria-label` (a plain cell also gets `role="group"`); `hint` → `aria-describedby` pointing at a visually hidden element | Decision D14 |
 | `@platform` (GSSH/4) | Rules for other platforms are inert. `@platform browser` rules are refused (`GY-E1016`) until Maja implements one | Decision D10 |
+| `scoped c` in `@interaction` (GSSH/7) | The browser cannot use scoped C. `pure: equivalent` runs its pure `set` statements on the D1 runtime, and the unit, entry and digest are never shipped. `pure: absent` is refused (`GY-E1028`) at the block | Decision D21, `crates/maja/tests/interactive.rs` (`gssh7_scene_runs_its_pure_set_and_ships_no_unit`, Node) |
 | `@desktop` (GSSH/4) | In-page window. Omission is fullscreen. See [Window controls](#window-controls) | Decision D16, `goya_lang::desktop::place` (Node differential) |
 | `scroll` | The element keeps its fill, text and stroke; its children live in an inner `overflow: auto` scroller with hidden scrollbars (wheel, touch and focused-keyboard scrolling are the browser's). Direct children may extend past it, clamped only to >= 0. | `goya_lang::layout` and `Frame::scroll_limits` (Node differential); `Frame::scrolled_nodes` translation and clipping (browser) |
 

@@ -87,11 +87,12 @@ evidence = ["crates/goya-parity/src/run.rs", "docs/parity/aragon-parity-sprint.m
 id = "goya-resolver"
 source_root = "crates/goya-resolver"
 owner = "Resolver maintainers"
-profile = "GSSH/1 through GSSH/4-live"
+profile = "GSSH/1 through GSSH/4-live; GSSH/7 and GSSH/7-live (pure sets only; automatic admission tries them only after GY-E1026)"
+logic_sets = "pure_only"
 status = "partial"
-admitted_subset = "Resolver runtime admission and execution profiles"
-refusal = "Runtime load refuses platform exceptions it cannot resolve; the GSSH/6 capability preflight is uncommitted on diablos/phase0 and not on this line; GSSH/7 scenes are refused (GY-E1026)"
-evidence = ["crates/goya-resolver/src/admission.rs", "crates/goya-resolver/tests/targets.rs", "docs/cortados/README.md"]
+admitted_subset = "Resolver runtime admission and execution profiles; GSSH/7 interactions run their pure set on every target"
+refusal = "Runtime load refuses platform exceptions it cannot resolve; the GSSH/6 capability preflight is uncommitted on diablos/phase0 and not on this line; pure: absent is GY-E1028 at the scoped block on every target (no scoped-C executor)"
+evidence = ["crates/goya-resolver/src/admission.rs", "crates/goya-resolver/tests/targets.rs", "crates/goya-resolver/tests/headless_counter.rs", "docs/cortados/README.md"]
 
 [[consumer]]
 id = "aragon-android"
@@ -127,10 +128,10 @@ evidence = ["crates/goya-sdk/src/nevada_scene.rs", "docs/nevada/roadmap.md", "do
 id = "maja"
 source_root = "crates/maja"
 owner = "Maja maintainers"
-profile = "GSSH/4 and GSSH/4-live via web profiles"
+profile = "GSSH/4 and GSSH/4-live via web profiles; GSSH/7-live scenes through maja-semantic (pure sets only)"
 status = "partial"
-admitted_subset = "Browser interactive profiles and runtime scenarios"
-refusal = "Feature-specific; consolidate exact refusals in W3"
+admitted_subset = "Browser interactive profiles and runtime scenarios; a GSSH/7 scene builds with its pure set on the D1 runtime and ships no scoped unit"
+refusal = "Feature-specific; GY-E1028 for pure: absent; consolidate exact refusals in W3"
 evidence = ["crates/maja/tests/interactive.rs", "docs/maja/gap-ledger.md"]
 
 [[consumer]]
@@ -157,11 +158,12 @@ evidence = ["crates/maja-runtime/tests/d1_differential.rs", "docs/maja/gap-ledge
 id = "maja-semantic"
 source_root = "crates/maja-semantic"
 owner = "Maja semantic maintainers"
-profile = "GSSH/4 and GSSH/4-live"
+profile = "GSSH/4 and GSSH/4-live; GSSH/7 and GSSH/7-live when a scene carries scoped logic (GY-E1026 fallback)"
+logic_sets = "pure_only"
 status = "implemented"
-admitted_subset = "Web semantic IR, bindings, persistence and accessibility"
-refusal = "Unsupported declarations refused during strict admission/lowering"
-evidence = ["crates/maja-semantic/src/interactive.rs", "docs/maja/interactive-profile.md"]
+admitted_subset = "Web semantic IR, bindings, persistence and accessibility; GSSH/7 interactions select their pure set with TargetLogic::for_platform(browser, Pure)"
+refusal = "Unsupported declarations refused during strict admission/lowering; pure: absent is GY-E1028 at the scoped block"
+evidence = ["crates/maja-semantic/src/interactive.rs", "crates/maja/tests/interactive.rs", "docs/maja/interactive-profile.md"]
 
 [[consumer]]
 id = "neptune"
@@ -364,8 +366,9 @@ evidence = ["crates/goya-scene-graphics/src/lib.rs"]
 id = "goya-viuda"
 source_root = "crates/goya-viuda"
 owner = "Viuda maintainers"
-profile = "GSSH/4 and GSSH/4-live (webOS-native interpretation)"
+profile = "GSSH/4, GSSH/4-live, GSSH/7 and GSSH/7-live (webOS-native interpretation)"
+logic_sets = "pure_only"
 status = "partial"
-admitted_subset = "Admitted .gscene apps over GY-RESOLVER/0.1 on webOS"
-refusal = "Profile-specific strict admission; GSSH/7 scenes are refused (GY-E1026); webos is not scoped-C eligible"
+admitted_subset = "Admitted .gscene apps over GY-RESOLVER/0.1 on webOS; GSSH/7 scenes run their pure set (host tests only; not yet run on the TV)"
+refusal = "Profile-specific strict admission; pure: absent is GY-E1028 (resolver); webos is not scoped-C eligible"
 evidence = ["crates/goya-viuda/src/lib.rs"]

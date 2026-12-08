@@ -3,6 +3,12 @@
 //! The resolver does not parse a private dialect. An explicit contract, or the
 //! source's `// profile:` comment, selects the handoff. Without either, the
 //! strictest handoff that admits the source is used.
+//!
+//! GSSH/7 (decision D21) is tried automatically only for a source that an
+//! earlier profile refused for scoped logic (`GY-E1026`), so every GSSH/4
+//! scene keeps its contract and its diagnostics. The resolver runs only pure
+//! logic sets: it has no scoped-C executor on any target, so an interaction
+//! with `pure: absent` is refused with `GY-E1028` at its scoped block.
 
 use goya_lang::handoff::{self, SemanticHandoffV2};
 use goya_lang::{InputBinding, ParsedScene, Scene, StateDecl, StrictParseError};
@@ -18,6 +24,8 @@ pub enum SemanticContract {
     Gssh3Live,
     Gssh4,
     Gssh4Live,
+    Gssh7,
+    Gssh7Live,
 }
 
 impl SemanticContract {
@@ -29,6 +37,8 @@ impl SemanticContract {
             Self::Gssh3Live => handoff::CONTRACT_V3_LIVE,
             Self::Gssh4 => handoff::CONTRACT_V4,
             Self::Gssh4Live => handoff::CONTRACT_V4_LIVE,
+            Self::Gssh7 => handoff::CONTRACT_V7,
+            Self::Gssh7Live => handoff::CONTRACT_V7_LIVE,
         }
     }
 
@@ -40,6 +50,8 @@ impl SemanticContract {
             "gssh3-live" | "GSSH/3-live" => Some(Self::Gssh3Live),
             "gssh4" | "GSSH/4" => Some(Self::Gssh4),
             "gssh4-live" | "GSSH/4-live" => Some(Self::Gssh4Live),
+            "gssh7" | "GSSH/7" => Some(Self::Gssh7),
+            "gssh7-live" | "GSSH/7-live" => Some(Self::Gssh7Live),
             _ => None,
         }
     }
@@ -53,6 +65,9 @@ const AUTO: [SemanticContract; 6] = [
     SemanticContract::Gssh2,
     SemanticContract::Gssh1,
 ];
+
+/// Tried after [`AUTO`] only when an earlier profile refused scoped logic.
+const AUTO_SCOPED: [SemanticContract; 2] = [SemanticContract::Gssh7Live, SemanticContract::Gssh7];
 
 pub(crate) struct Admitted {
     pub contract: &'static str,
@@ -113,6 +128,18 @@ fn admit_auto(source: &str, target: Option<crate::Target>) -> Result<Admitted, D
             Err(error) => failures.push(error),
         }
     }
+    if failures.iter().any(|error| error.code == "GY-E1026") {
+        let mut scoped = Vec::new();
+        for contract in AUTO_SCOPED {
+            match parse_only(contract, source) {
+                Ok(parsed) => return finish(contract, parsed, target),
+                Err(error) => scoped.push(error),
+            }
+        }
+        // The source carries scoped logic: its GSSH/7 diagnostic is the one
+        // that names what is wrong.
+        return Err(choose(&scoped));
+    }
     Err(choose(&failures))
 }
 
@@ -124,6 +151,8 @@ fn parse_only(contract: SemanticContract, source: &str) -> Result<ParsedScene, S
         SemanticContract::Gssh3Live => parsed_v2(handoff::admit_v3_live(source)?),
         SemanticContract::Gssh4 => parsed_v2(handoff::admit_v4(source)?),
         SemanticContract::Gssh4Live => parsed_v2(handoff::admit_v4_live(source)?),
+        SemanticContract::Gssh7 => parsed_v2(handoff::admit_v7(source)?),
+        SemanticContract::Gssh7Live => parsed_v2(handoff::admit_v7_live(source)?),
     }
 }
 
@@ -176,6 +205,21 @@ fn finish(
             format!("{what} is a live construct the resolver does not execute"),
         )
         .with_range(range));
+    }
+    // GSSH/7 (D21): pure sets only. The resolver never runs scoped C,
+    // whatever the selected platform admits, so no target widens this.
+    let pure_only = goya_lang::TargetLogic {
+        scoped_c: false,
+        prefer: goya_lang::Preference::Pure,
+    };
+    for interaction in &parsed.scene.interactions {
+        if let Err(refusal) = goya_lang::select_logic_set(interaction, pure_only) {
+            let diagnostic = Diagnostic::new(refusal.code(), refusal.to_string());
+            return Err(match &interaction.scoped {
+                Some(scoped) => diagnostic.with_range(scoped.range),
+                None => diagnostic,
+            });
+        }
     }
     let state = parsed
         .declarations

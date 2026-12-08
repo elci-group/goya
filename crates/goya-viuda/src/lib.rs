@@ -124,15 +124,25 @@ fn binding(hex: &str) -> Result<[u8; 32], String> {
 }
 
 /// Admit the source for presentation the way Emperor does: GSSH/4, then
-/// GSSH/4-live when the source uses live constructs.
+/// GSSH/4-live when the source uses live constructs, then GSSH/7 or
+/// GSSH/7-live when it carries scoped logic (`GY-E1026`, decision D21). The
+/// resolver has already refused a `pure: absent` interaction (`GY-E1028`),
+/// and the presentation scene installs no scoped executor: `webos` cannot
+/// use scoped C.
 fn admit_presentation(source: &str) -> Result<goya_lang::ParsedScene, String> {
-    let handoff = match goya_lang::handoff::admit_v4(source) {
-        Err(e) if e.code == "GY-E1012" => goya_lang::handoff::admit_v4_live(source),
+    use goya_lang::handoff::{admit_v4, admit_v4_live, admit_v7, admit_v7_live};
+    type Admit = fn(&str) -> Result<goya_lang::handoff::SemanticHandoffV2, goya_lang::StrictParseError>;
+    let live_or = |base: Admit, live: Admit| match base(source) {
+        Err(e) if e.code == "GY-E1012" => live(source),
+        other => other,
+    };
+    let handoff = match live_or(admit_v4, admit_v4_live) {
+        Err(e) if e.code == "GY-E1026" => live_or(admit_v7, admit_v7_live),
         other => other,
     }
     .map_err(|e| {
         format!(
-            "GY-VIUDA-PRESENT: Viuda presents GSSH/4 and GSSH/4-live scenes; {}: {e}",
+            "GY-VIUDA-PRESENT: Viuda presents GSSH/4, GSSH/4-live, GSSH/7 and GSSH/7-live scenes; {}: {e}",
             e.code
         )
     })?;
@@ -367,6 +377,22 @@ mod tests {
     use super::*;
 
     const PAIRS: &str = include_str!("../../../apps/pairs.gscene");
+    /// Vatican's VAT-B01 reconstruction: GSSH/7-live, `pure: equivalent`.
+    const VATICAN: &str = include_str!("../../goya-vatican/tests/golden/counter.gscene");
+
+    #[test]
+    fn gssh7_scenes_load_with_their_pure_set_and_absent_logic_is_refused() {
+        let font = system_font().map(|(f, _)| f).unwrap_or_else(|e| panic!("{e}"));
+        let v = Viuda::load(VATICAN, font, 640, 320).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(v.report().contract, "GSSH/7-live");
+        assert_eq!(v.report().actions, 1);
+        assert_agree(&v);
+        let absent = VATICAN
+            .replace("pure: equivalent; }", "pure: absent; }")
+            .replace("    set count = state.count + input.amount;\n", "");
+        let error = Viuda::load(&absent, font, 640, 320).err().expect("refused");
+        assert!(error.starts_with("GY-E1028"), "{error}");
+    }
 
     fn load(width: u32, height: u32) -> Viuda {
         let font = system_font().map(|(f, _)| f).unwrap_or_else(|e| panic!("{e}"));

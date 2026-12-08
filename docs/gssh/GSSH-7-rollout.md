@@ -29,7 +29,10 @@ produced by Vatican.
 | goya-scoped-runtime | `linux` | `dispatch` (bridge: emperor) | The only unsafe boundary. Checks slice lengths, booleans and read-only keys. |
 | goya-scene-runtime | `linux`, `webos` hosts | `dispatch` (bridge: emperor) | Since R3, needs an installed executor **and** a platform in the table. |
 | Aragon, Nevada, Sash, Neptune | scoped-C eligible | — | Not adopted; stay at GSSH/4 or earlier (`GY-E1026`). |
-| Maja, Arachnid, Viuda | `browser`, `webos` | — | Not adopted; stay at GSSH/4 or earlier (`GY-E1026`). |
+| Maja (maja-semantic) | `browser` | `pure_only` | Since R5. A GSSH/7 scene falls back from GSSH/4 admission on `GY-E1026`, runs its pure set and ships no unit. `pure: absent` is `GY-E1028` at the block. |
+| goya-resolver | every target | `pure_only` | Since R5. Automatic admission tries GSSH/7 only after `GY-E1026`. There is no scoped-C executor, so `pure: absent` is `GY-E1028` even on Linux. |
+| Viuda | `webos` | `pure_only` | Since R5, through the resolver and the presentation scene. Host tests only. |
+| Arachnid | `webos` | — | Not adopted; stays at GSSH/4-live or earlier (`GY-E1026`). |
 
 ## Work items
 
@@ -104,9 +107,40 @@ D1 VM:
 * `select` returns the pure set for those scenes;
 * `pure: absent` is `GY-E1028` at load.
 
-Maja is the smallest step. Admit `admit_v7` and `admit_v7_live` in the
-manifest path, refuse `GY-E1028`, register `pure_only`, and add a browser
-fixture from VAT-B01.
+**Maja: done (8 December 2026).**
+
+* `admit_browser` tries GSSH/4 first and falls back to GSSH/7 only on
+  `GY-E1026`, so GSSH/4 scenes and their output are unchanged.
+* Each interaction selects with `for_platform("browser", Pure)`.
+* `pure: absent` is `GY-E1028` at the block.
+* An end-to-end test builds VAT-B01 with `maja.web.local.v3` and checks
+  three things: the manifest says `GSSH/7-live`, no output file names the
+  unit, entry or digest, and the D1 runtime in Node adds 2 and 40, then
+  refuses a 64-bit overflow.
+* Maja suites: 75 passed.
+
+The real-browser runs (`tests/maja/browsers/maja_browser.py`) have not been
+run with this scene.
+
+**goya-resolver and Viuda: done (8 December 2026).**
+
+* `SemanticContract` gains `Gssh7` and `Gssh7Live`.
+* Automatic admission tries them only after an earlier profile refused
+  `GY-E1026`, so every existing contract and diagnostic is unchanged.
+* A malformed block reports its GSSH/7 diagnostic (`GY-E1027`).
+* The resolver selects pure sets on every target. On Linux it is
+  `pure_only` too: the resolver has no executor.
+* Viuda's presentation admission falls back the same way.
+* Tests: VAT-B01 adds 2 and 40, then refuses an overflow, in the resolver
+  and through Viuda.
+* Suites: resolver all pass, resolver-host 9, Viuda 14.
+* Viuda has not been run on the TV with this scene.
+
+Adding enum variants to the public `SemanticContract` breaks exhaustive
+matches outside the workspace. No crate in the workspace has one.
+
+**Open:** Arachnid (`webos`) has many direct GSSH/3-live and GSSH/4-live
+admission sites; it needs its own pass.
 
 ### R6 — Producer evidence
 

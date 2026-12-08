@@ -1395,3 +1395,71 @@ fn display_binding_mirror_matches_reference() {
         .collect();
     assert_eq!(got, expected);
 }
+
+/// GSSH/7 (D21) on the browser: Vatican's VAT-B01 counter carries a scoped C
+/// unit beside an equivalent pure set. Maja admits it under GSSH/7-live, runs
+/// the pure set on the D1 runtime and never ships the unit; a scene whose
+/// only logic is scoped C is refused with GY-E1028 at the block.
+#[test]
+fn gssh7_scene_runs_its_pure_set_and_ships_no_unit() {
+    let source = include_str!("../../goya-vatican/tests/golden/counter.gscene");
+    let src = temp("vatican-counter.gscene");
+    fs::write(&src, source).unwrap();
+    let out = temp("vatican-counter");
+    let _ = fs::remove_dir_all(&out);
+    let (code, stdout, stderr) = cli(&[
+        "build",
+        src.to_str().unwrap(),
+        "--profile",
+        "maja.web.local.v3",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(stdout, "built: experimental interactive subset\n");
+    let manifest = fs::read_to_string(out.join("manifest.json")).unwrap();
+    assert!(manifest.contains("\"handoff\": \"GSSH/7-live\""), "{manifest}");
+    for entry in fs::read_dir(&out).unwrap() {
+        let path = entry.unwrap().path();
+        let text = fs::read_to_string(&path).unwrap();
+        for unit in ["goya_action_add", "scoped/", "46530fbf1ba3a5e2"] {
+            assert!(!text.contains(unit), "{} ships {unit}", path.display());
+        }
+    }
+
+    let absent = temp("vatican-absent.gscene");
+    fs::write(
+        &absent,
+        source
+            .replace("pure: equivalent; }", "pure: absent; }")
+            .replace("    set count = state.count + input.amount;\n", ""),
+    )
+    .unwrap();
+    let (code, _, err) = cli(&["check", absent.to_str().unwrap(), "--profile", "maja.web.local.v3"]);
+    assert_eq!(code, 4);
+    assert!(err.starts_with("GY-E1028"), "{err}");
+    fs::remove_file(absent).unwrap();
+    fs::remove_file(src).unwrap();
+
+    if !node_available() {
+        fs::remove_dir_all(out).unwrap();
+        return;
+    }
+    let output = run_node(
+        &out,
+        r#"import { createRuntime, intValue } from "./d1.js";
+import { INITIAL_STATE } from "./scene.js";
+const state = new Map(INITIAL_STATE.map(([key, type, value]) => [key, Object.freeze({ type, value: type === "int" ? BigInt(value) : value })]));
+const rt = createRuntime(state);
+const add = (n) => rt.dispatch("action.add", new Map([["amount", intValue(n)]]), () => true);
+const out = [];
+out.push(`a:${add(2n).ok}:${rt.get("count").value}`);
+out.push(`b:${add(40n).ok}:${rt.get("count").value}`);
+// 64-bit overflow refuses the transition, as the scoped unit would (D20).
+out.push(`c:${add(9223372036854775807n).ok}:${rt.get("count").value}`);
+console.log(out.join("\n"));
+"#,
+    );
+    assert_eq!(output, "a:true:2\nb:true:42\nc:false:42\n");
+    fs::remove_dir_all(out).unwrap();
+}

@@ -687,3 +687,62 @@ fn extended_live_constructs_are_refused_not_dropped() {
         Ok(_) => panic!("remote-digit was loaded"),
     }
 }
+
+/// Vatican's VAT-B01 reconstruction: GSSH/7-live, `pure: equivalent`.
+const VATICAN: &str = include_str!("../../goya-vatican/tests/golden/counter.gscene");
+
+#[test]
+fn gssh7_scenes_run_their_pure_set_and_gssh4_scenes_keep_their_contract() {
+    // Automatic admission reaches GSSH/7 only for scoped logic.
+    assert_eq!(resolver().load(LIVE).unwrap().semantic_contract(), "GSSH/4-live");
+    let application = resolver().load(VATICAN).expect("GSSH/7-live admits");
+    assert_eq!(application.semantic_contract(), "GSSH/7-live");
+    let mut instance = running(VATICAN);
+    instance.set_field("window.amount", "2").unwrap();
+    instance.activate("action.add").unwrap();
+    instance.set_field("window.amount", "40").unwrap();
+    instance.activate("action.add").unwrap();
+    assert_eq!(instance.state()[0].value, InteractionValue::Int(42));
+    // 64-bit overflow is refused, as the scoped unit would refuse it (D20).
+    instance.set_field("window.amount", "9223372036854775807").unwrap();
+    assert_eq!(instance.activate("action.add").unwrap_err().code, "GY-RESOLVER-ACTION");
+    assert_eq!(instance.state()[0].value, InteractionValue::Int(42));
+
+    // An explicit contract and the GSSH/7 labels round-trip.
+    for (label, contract) in [("GSSH/7", SemanticContract::Gssh7), ("gssh7-live", SemanticContract::Gssh7Live)] {
+        assert_eq!(SemanticContract::parse(label), Some(contract));
+    }
+    let explicit = Resolver::builder().contract(SemanticContract::Gssh7Live).build().unwrap();
+    assert_eq!(explicit.load(VATICAN).unwrap().semantic_contract(), "GSSH/7-live");
+    // An earlier explicit contract refuses the block.
+    let earlier = Resolver::builder().contract(SemanticContract::Gssh4Live).build().unwrap();
+    match earlier.load(VATICAN) {
+        Err(error) => assert_eq!(error.code, "GY-E1026"),
+        Ok(_) => panic!("GSSH/4-live admitted scoped logic"),
+    }
+}
+
+#[test]
+fn gssh7_absent_pure_logic_and_malformed_blocks_are_refused_at_the_block() {
+    let start = VATICAN.find("scoped c {").unwrap();
+    let absent = VATICAN
+        .replace("pure: equivalent; }", "pure: absent; }")
+        .replace("    set count = state.count + input.amount;\n", "");
+    let end = start + absent[start..].find("; }").unwrap() + 3;
+    for resolver in [resolver(), Resolver::builder().target(goya_resolver::Target::Linux).build().unwrap()] {
+        // The resolver has no scoped-C executor, even where the platform admits one.
+        match resolver.load(&absent) {
+            Err(error) => {
+                assert_eq!(error.code, "GY-E1028", "{error:?}");
+                let range = error.range.expect("block range");
+                assert_eq!((range.start, range.end), (start, end));
+            }
+            Ok(_) => panic!("pure: absent was admitted"),
+        }
+    }
+    // Automatic admission reports the GSSH/7 diagnostic, not a profile gate.
+    match resolver().load(&VATICAN.replace("scoped/goya_action_add.c", "../x.c")) {
+        Err(error) => assert_eq!(error.code, "GY-E1027"),
+        Ok(_) => panic!("malformed block admitted"),
+    }
+}
