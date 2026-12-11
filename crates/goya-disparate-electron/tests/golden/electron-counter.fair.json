@@ -35,8 +35,8 @@
   },
   "extractor": {
     "name": "goya-disparate-electron",
-    "version": "0.2.0",
-    "id_rule": "<file>#<kind>.<nnnn>: nnnn (zero-padded to at least four digits) counts elements of that FAIR kind in that file, in emission order (source order within each pass), from 1. Files are processed in byte order of their relative paths; bridge calls are emitted after all JavaScript, and state stores after their file's walk."
+    "version": "0.3.0",
+    "id_rule": "<file>#<kind>.<nnnn>: nnnn (zero-padded to at least four digits) counts elements of that FAIR kind in that file, in emission order (source order within each pass), from 1. Files are processed in byte order of their relative paths; hook state stores are emitted at their call site during the walk, module-scope state stores after their file's walk, and bridge calls after all JavaScript."
   },
   "project": {
     "entry_points": [
@@ -798,6 +798,7 @@
         "detail": null
       },
       "semantics": {
+        "exposed_via": "literal",
         "key": "counter",
         "members": {
           "add": {

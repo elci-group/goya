@@ -1811,6 +1811,8 @@ dependencies = [
 name = "goya-disparate-electron"
 version = "0.1.8"
 dependencies = [
+ "crc32fast",
+ "flate2",
  "goya-css-syntax",
  "goya-fair",
  "goya-html-tokenizer",

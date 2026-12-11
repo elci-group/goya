@@ -6,6 +6,9 @@ use crate::ExtractError;
 use std::fs;
 use std::path::Path;
 
+pub use crate::archive::{from_deb, from_rpm, from_tar_gz, from_zip};
+pub use crate::squashfs::from_app_image;
+
 /// Resource limits for ingestion (directive §5.2).
 #[derive(Clone, Debug)]
 pub struct Budgets {
@@ -50,14 +53,16 @@ pub struct Inventory {
     pub skipped: Vec<Skipped>,
 }
 
-struct Tally<'b> {
-    budgets: &'b Budgets,
-    files: usize,
-    bytes: u64,
+/// Admission ledger shared by every ingestion path: file count and total
+/// inflated bytes against the budgets.
+pub struct Tally<'b> {
+    pub budgets: &'b Budgets,
+    pub files: usize,
+    pub bytes: u64,
 }
 
 impl Tally<'_> {
-    fn admit(&mut self, path: &str, size: u64) -> Result<(), ExtractError> {
+    pub fn admit(&mut self, path: &str, size: u64) -> Result<(), ExtractError> {
         self.files += 1;
         self.bytes = self.bytes.saturating_add(size);
         if self.files > self.budgets.max_files {
@@ -94,6 +99,18 @@ fn excluded_directory(name: &str) -> Option<(&'static str, &'static str, &'stati
             "vcs_directory",
             "EXCLUDED_DIRECTORY",
             "version-control metadata is not application material",
+        )),
+        // electron-builder's unpacked bundle directories carry the packaged
+        // Electron runtime platform (the browser binary, locales, ICU data,
+        // native libraries). That platform is not application material, and
+        // its files routinely exceed the per-file budget; the application
+        // inside it is the same source and built output the tree already
+        // carries, and its `resources/app.asar` can still be extracted by
+        // naming the asar file directly.
+        "linux-unpacked" | "win-unpacked" => Some((
+            "electron_builder_runtime",
+            "EXCLUDED_DIRECTORY",
+            "the packaged Electron runtime platform is not application material; its app.asar can be extracted by naming the file directly",
         )),
         _ => None,
     }

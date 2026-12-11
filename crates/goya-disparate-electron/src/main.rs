@@ -9,8 +9,7 @@ use goya_disparate_electron::{extract_path, material::Budgets, ExtractError};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str =
-    "usage: goya-disparate-electron extract <dir|app.asar> [--root-label <label>] [--summary]";
+const USAGE: &str = "usage: goya-disparate-electron extract <dir|app.asar|app.tar.gz|app.zip|app.deb|app.rpm|app.AppImage> [--root-label <label>] [--summary]";
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);

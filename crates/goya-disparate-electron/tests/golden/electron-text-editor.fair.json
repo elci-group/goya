@@ -1,0 +1,2850 @@
+{
+  "contract": "GY-FAIR/2",
+  "source": {
+    "root": "fixtures/disparates/electron-text-editor/src",
+    "files": [
+      {
+        "path": "main.ts",
+        "sha256": "e156e83a763859b63b7268bd68e430f2ea39daeb6cc5d58b67699e926ed0f310"
+      },
+      {
+        "path": "preload.ts",
+        "sha256": "f6736c927978dfe247950a87b8d62ff6a106b25960c80b9fb09f64ec1ad79b34"
+      },
+      {
+        "path": "renderer/index.html",
+        "sha256": "eabd487ed5e70c61027082f5aefa40320974978636e7e47b4dda4ee76a914947"
+      },
+      {
+        "path": "renderer/src/App.tsx",
+        "sha256": "27ca0dd242c3c4a0509680fbcfb923a28ae0d228fadd67f2fcba93d9500d6e58"
+      },
+      {
+        "path": "renderer/src/main.tsx",
+        "sha256": "e1044b32ffa5c0c840c88502ae984d9fa8c9a1342d784f4f838fd0b23b7df868"
+      },
+      {
+        "path": "renderer/src/style.css",
+        "sha256": "f640ccfcb4ec5a5077d7a9989bf0ee7a87997fa534f81a6b89143c9f8c782836"
+      },
+      {
+        "path": "renderer/src/vite-env.d.ts",
+        "sha256": "20788ca3201bbda15815966d8da7047e9a9094d83854e579940a2792bdd2ffc7"
+      }
+    ]
+  },
+  "extractor": {
+    "name": "goya-disparate-electron",
+    "version": "0.3.0",
+    "id_rule": "<file>#<kind>.<nnnn>: nnnn (zero-padded to at least four digits) counts elements of that FAIR kind in that file, in emission order (source order within each pass), from 1. Files are processed in byte order of their relative paths; hook state stores are emitted at their call site during the walk, module-scope state stores after their file's walk, and bridge calls after all JavaScript."
+  },
+  "project": {
+    "entry_points": [
+      {
+        "path": "renderer/src/App.tsx",
+        "role": "renderer",
+        "evidence": [
+          "renderer/src/main.tsx#module_import.0003"
+        ]
+      },
+      {
+        "path": "renderer/src/main.tsx",
+        "role": "renderer",
+        "evidence": [
+          "renderer/index.html#component.0008"
+        ]
+      },
+      {
+        "path": "renderer/src/style.css",
+        "role": "renderer",
+        "evidence": [
+          "renderer/src/main.tsx#module_import.0004"
+        ]
+      }
+    ],
+    "framework_detections": [
+      {
+        "framework": "electron",
+        "version": null,
+        "evidence": [
+          "main.ts#module_import.0001",
+          "preload.ts#module_import.0001"
+        ]
+      },
+      {
+        "framework": "react",
+        "version": null,
+        "evidence": [
+          "renderer/src/App.tsx#module_import.0001",
+          "renderer/src/main.tsx#module_import.0001"
+        ]
+      }
+    ]
+  },
+  "elements": [
+    {
+      "id": "main.ts#filesystem_operation.0001",
+      "kind": "filesystem_operation",
+      "provenance": {
+        "file": "main.ts",
+        "line": 28,
+        "span_start": 817,
+        "span_end": 847,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "fs/promises.readFile",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#filesystem_operation.0002",
+      "kind": "filesystem_operation",
+      "provenance": {
+        "file": "main.ts",
+        "line": 37,
+        "span_start": 1105,
+        "span_end": 1145,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "fs/promises.writeFile",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#ipc_channel.0001",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "main.ts",
+        "line": 26,
+        "span_start": 715,
+        "span_end": 998,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "fs:readFile",
+        "method": "handle",
+        "process": "unresolved",
+        "side": "main"
+      }
+    },
+    {
+      "id": "main.ts#ipc_channel.0002",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "main.ts",
+        "line": 35,
+        "span_start": 1001,
+        "span_end": 1287,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "fs:writeFile",
+        "method": "handle",
+        "process": "unresolved",
+        "side": "main"
+      }
+    },
+    {
+      "id": "main.ts#ipc_channel.0003",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "main.ts",
+        "line": 44,
+        "span_start": 1290,
+        "span_end": 1782,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "dialog:openFile",
+        "method": "handle",
+        "process": "unresolved",
+        "side": "main"
+      }
+    },
+    {
+      "id": "main.ts#ipc_channel.0004",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "main.ts",
+        "line": 58,
+        "span_start": 1785,
+        "span_end": 2230,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "dialog:saveFile",
+        "method": "handle",
+        "process": "unresolved",
+        "side": "main"
+      }
+    },
+    {
+      "id": "main.ts#logic_unit.0001",
+      "kind": "logic_unit",
+      "provenance": {
+        "file": "main.ts",
+        "line": 5,
+        "span_start": 130,
+        "span_end": 713,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "async": false,
+        "form": "function_declaration",
+        "name": "createWindow",
+        "parameters": 0,
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#module_import.0001",
+      "kind": "module_import",
+      "provenance": {
+        "file": "main.ts",
+        "line": 1,
+        "span_start": 0,
+        "span_end": 63,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "electron",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#module_import.0002",
+      "kind": "module_import",
+      "provenance": {
+        "file": "main.ts",
+        "line": 2,
+        "span_start": 64,
+        "span_end": 98,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "fs/promises",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#module_import.0003",
+      "kind": "module_import",
+      "provenance": {
+        "file": "main.ts",
+        "line": 3,
+        "span_start": 99,
+        "span_end": 128,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "path",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#os_api_call.0001",
+      "kind": "os_api_call",
+      "provenance": {
+        "file": "main.ts",
+        "line": 45,
+        "span_start": 1361,
+        "span_end": 1588,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "dialog.showOpenDialog",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#os_api_call.0002",
+      "kind": "os_api_call",
+      "provenance": {
+        "file": "main.ts",
+        "line": 59,
+        "span_start": 1856,
+        "span_end": 2053,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "dialog.showSaveDialog",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#window_lifecycle.0001",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.ts",
+        "line": 6,
+        "span_start": 179,
+        "span_end": 449,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "new BrowserWindow",
+        "options": {
+          "height": 600,
+          "title": "Text Editor",
+          "useContentSize": true,
+          "webPreferences": {
+            "contextIsolation": true,
+            "nodeIntegration": false,
+            "preload": {
+              "expression": "path.join(__dirname, 'preload.js')"
+            },
+            "sandbox": true
+          },
+          "width": 800
+        },
+        "preload_path": "preload.js",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#window_lifecycle.0002",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.ts",
+        "line": 20,
+        "span_start": 582,
+        "span_end": 621,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "BrowserWindow(instance).loadURL",
+        "first_argument": "http://localhost:5173",
+        "process": "unresolved",
+        "target": "http://localhost:5173"
+      }
+    },
+    {
+      "id": "main.ts#window_lifecycle.0003",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.ts",
+        "line": 22,
+        "span_start": 638,
+        "span_end": 706,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "BrowserWindow(instance).loadFile",
+        "outside_root": true,
+        "process": "unresolved",
+        "resolved_path": "../dist/renderer/index.html"
+      }
+    },
+    {
+      "id": "main.ts#window_lifecycle.0004",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.ts",
+        "line": 71,
+        "span_start": 2233,
+        "span_end": 2248,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "app.whenReady",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#window_lifecycle.0005",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.ts",
+        "line": 73,
+        "span_start": 2270,
+        "span_end": 2367,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "app.on",
+        "first_argument": "window-all-closed",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "main.ts#window_lifecycle.0006",
+      "kind": "window_lifecycle",
+      "provenance": {
+        "file": "main.ts",
+        "line": 75,
+        "span_start": 2349,
+        "span_end": 2359,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "api": "app.quit",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "preload.ts#ipc_channel.0001",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 4,
+        "span_start": 130,
+        "span_end": 173,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "fs:readFile",
+        "method": "invoke",
+        "process": "unresolved",
+        "side": "renderer"
+      }
+    },
+    {
+      "id": "preload.ts#ipc_channel.0002",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 5,
+        "span_start": 227,
+        "span_end": 280,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "fs:writeFile",
+        "method": "invoke",
+        "process": "unresolved",
+        "side": "renderer"
+      }
+    },
+    {
+      "id": "preload.ts#ipc_channel.0003",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 9,
+        "span_start": 349,
+        "span_end": 386,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "dialog:openFile",
+        "method": "invoke",
+        "process": "unresolved",
+        "side": "renderer"
+      }
+    },
+    {
+      "id": "preload.ts#ipc_channel.0004",
+      "kind": "ipc_channel",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 10,
+        "span_start": 406,
+        "span_end": 443,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "channel": "dialog:saveFile",
+        "method": "invoke",
+        "process": "unresolved",
+        "side": "renderer"
+      }
+    },
+    {
+      "id": "preload.ts#module_import.0001",
+      "kind": "module_import",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 1,
+        "span_start": 0,
+        "span_end": 54,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "electron",
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "preload.ts#preload_bridge.0001",
+      "kind": "preload_bridge",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 3,
+        "span_start": 56,
+        "span_end": 284,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "exposed_via": "literal",
+        "key": "fs",
+        "members": {
+          "readFile": {
+            "ipc": [
+              "invoke fs:readFile"
+            ]
+          },
+          "writeFile": {
+            "ipc": [
+              "invoke fs:writeFile"
+            ]
+          }
+        },
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "preload.ts#preload_bridge.0002",
+      "kind": "preload_bridge",
+      "provenance": {
+        "file": "preload.ts",
+        "line": 8,
+        "span_start": 287,
+        "span_end": 447,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "exposed_via": "literal",
+        "key": "dialog",
+        "members": {
+          "openFile": {
+            "ipc": [
+              "invoke dialog:openFile"
+            ]
+          },
+          "saveFile": {
+            "ipc": [
+              "invoke dialog:saveFile"
+            ]
+          }
+        },
+        "process": "unresolved"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0001",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 2,
+        "span_start": 16,
+        "span_end": 32,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "lang": "en"
+        },
+        "process": "unresolved",
+        "tag": "html"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0002",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 3,
+        "span_start": 35,
+        "span_end": 41,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {},
+        "parent": "renderer/index.html#component.0001",
+        "process": "unresolved",
+        "tag": "head"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0003",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 4,
+        "span_start": 46,
+        "span_end": 68,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "charset": "utf-8"
+        },
+        "parent": "renderer/index.html#component.0002",
+        "process": "unresolved",
+        "tag": "meta"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0004",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 5,
+        "span_start": 73,
+        "span_end": 182,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "content": "default-src 'self'; script-src 'self'; style-src 'self'",
+          "http-equiv": "Content-Security-Policy"
+        },
+        "parent": "renderer/index.html#component.0002",
+        "process": "unresolved",
+        "tag": "meta"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0005",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 6,
+        "span_start": 187,
+        "span_end": 194,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {},
+        "parent": "renderer/index.html#component.0002",
+        "process": "unresolved",
+        "tag": "title",
+        "text": "Text Editor"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0006",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 8,
+        "span_start": 226,
+        "span_end": 232,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {},
+        "parent": "renderer/index.html#component.0001",
+        "process": "unresolved",
+        "tag": "body"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0007",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 9,
+        "span_start": 237,
+        "span_end": 252,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "id": "root"
+        },
+        "parent": "renderer/index.html#component.0006",
+        "process": "unresolved",
+        "tag": "div"
+      }
+    },
+    {
+      "id": "renderer/index.html#component.0008",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 10,
+        "span_start": 263,
+        "span_end": 305,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "src": "/src/main.tsx",
+          "type": "module"
+        },
+        "parent": "renderer/index.html#component.0006",
+        "process": "unresolved",
+        "tag": "script"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#bridge_call.0001",
+      "kind": "bridge_call",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 21,
+        "span_start": 619,
+        "span_end": 643,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "bridge": "dialog.openFile",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#bridge_call.0002",
+      "kind": "bridge_call",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 23,
+        "span_start": 765,
+        "span_end": 800,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "bridge": "fs.readFile",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#bridge_call.0003",
+      "kind": "bridge_call",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 46,
+        "span_start": 1525,
+        "span_end": 1549,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "bridge": "dialog.saveFile",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#bridge_call.0004",
+      "kind": "bridge_call",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 58,
+        "span_start": 1993,
+        "span_end": 2030,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "bridge": "fs.writeFile",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0001",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 75,
+        "span_start": 2435,
+        "span_end": 2458,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "id": "window-root"
+        },
+        "process": "renderer",
+        "tag": "main"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0002",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 76,
+        "span_start": 2465,
+        "span_end": 2493,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "id": "window-toolbar"
+        },
+        "parent": "renderer/src/App.tsx#component.0001",
+        "process": "renderer",
+        "tag": "header"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0003",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2502,
+        "span_end": 2585,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "aria-label": "Open file",
+          "id": "window-open",
+          "onClick": "handleOpen",
+          "type": "button"
+        },
+        "parent": "renderer/src/App.tsx#component.0002",
+        "process": "renderer",
+        "tag": "button",
+        "text": "Open"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0004",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2627,
+        "span_end": 2710,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "aria-label": "Save file",
+          "id": "window-save",
+          "onClick": "handleSave",
+          "type": "button"
+        },
+        "parent": "renderer/src/App.tsx#component.0002",
+        "process": "renderer",
+        "tag": "button",
+        "text": "Save"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0005",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 83,
+        "span_start": 2752,
+        "span_end": 2798,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "aria-live": "polite",
+          "id": "window-filepath"
+        },
+        "expressions": [
+          "filePath ? filePath : 'Untitled'"
+        ],
+        "parent": "renderer/src/App.tsx#component.0002",
+        "process": "renderer",
+        "tag": "span"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0006",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 87,
+        "span_start": 2882,
+        "span_end": 3044,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "aria-label": "Text editor",
+          "id": "window-editor",
+          "onChange": "handleTextChange",
+          "spellCheck": "false",
+          "value": "text"
+        },
+        "parent": "renderer/src/App.tsx#component.0001",
+        "process": "renderer",
+        "tag": "textarea"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#component.0007",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 94,
+        "span_start": 3051,
+        "span_end": 3097,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {
+          "aria-live": "polite",
+          "id": "window-status"
+        },
+        "expressions": [
+          "status"
+        ],
+        "parent": "renderer/src/App.tsx#component.0001",
+        "process": "renderer",
+        "tag": "footer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#event_handler.0001",
+      "kind": "event_handler",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "event": "click",
+        "mutates": [
+          "filePath",
+          "pending",
+          "status",
+          "text"
+        ],
+        "prevents_default": false,
+        "process": "renderer",
+        "target": {
+          "dom_id": "window-open"
+        },
+        "via": "jsx_prop",
+        "window_calls": [
+          "window.dialog.openFile",
+          "window.fs.readFile"
+        ]
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#event_handler.0002",
+      "kind": "event_handler",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "event": "click",
+        "mutates": [
+          "filePath",
+          "pending",
+          "status"
+        ],
+        "prevents_default": false,
+        "process": "renderer",
+        "reads": [
+          "filePath",
+          "text"
+        ],
+        "target": {
+          "dom_id": "window-save"
+        },
+        "via": "jsx_prop",
+        "window_calls": [
+          "window.dialog.saveFile",
+          "window.fs.writeFile"
+        ]
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#event_handler.0003",
+      "kind": "event_handler",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 90,
+        "span_start": 2957,
+        "span_end": 2975,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "event": "change",
+        "mutates": [
+          "text"
+        ],
+        "prevents_default": false,
+        "process": "renderer",
+        "target": {
+          "dom_id": "window-editor"
+        },
+        "via": "jsx_prop"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#hook.0001",
+      "kind": "hook",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 17,
+        "span_start": 461,
+        "span_end": 1276,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "dependencies": {
+          "expression": "[]"
+        },
+        "hook": "useCallback",
+        "mutates": [
+          "filePath",
+          "pending",
+          "status",
+          "text"
+        ],
+        "name": "handleOpen",
+        "process": "renderer",
+        "window_calls": [
+          "window.dialog.openFile",
+          "window.fs.readFile"
+        ]
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#hook.0002",
+      "kind": "hook",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 40,
+        "span_start": 1300,
+        "span_end": 2281,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "dependencies": {
+          "expression": "[filePath, text]"
+        },
+        "hook": "useCallback",
+        "mutates": [
+          "filePath",
+          "pending",
+          "status"
+        ],
+        "name": "handleSave",
+        "process": "renderer",
+        "reads": [
+          "filePath",
+          "text"
+        ],
+        "window_calls": [
+          "window.dialog.saveFile",
+          "window.fs.writeFile"
+        ]
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#hook.0003",
+      "kind": "hook",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 70,
+        "span_start": 2311,
+        "span_end": 2417,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "dependencies": {
+          "expression": "[]"
+        },
+        "hook": "useCallback",
+        "mutates": [
+          "text"
+        ],
+        "name": "handleTextChange",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#logic_unit.0001",
+      "kind": "logic_unit",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 11,
+        "span_start": 179,
+        "span_end": 3149,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "async": false,
+        "form": "function_declaration",
+        "name": "App",
+        "parameters": 0,
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#module_import.0001",
+      "kind": "module_import",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 1,
+        "span_start": 0,
+        "span_end": 46,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "react",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#state_store.0001",
+      "kind": "state_store",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 12,
+        "span_start": 235,
+        "span_end": 247,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "hook": "useState",
+        "initial": "",
+        "name": "text",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#state_store.0002",
+      "kind": "state_store",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 13,
+        "span_start": 283,
+        "span_end": 312,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "hook": "useState",
+        "initial": {
+          "expression": "null"
+        },
+        "name": "filePath",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#state_store.0003",
+      "kind": "state_store",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 14,
+        "span_start": 344,
+        "span_end": 361,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "hook": "useState",
+        "initial": "Ready",
+        "name": "status",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/App.tsx#state_store.0004",
+      "kind": "state_store",
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 15,
+        "span_start": 395,
+        "span_end": 437,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "hook": "useState",
+        "initial": {
+          "expression": "Promise.resolve()"
+        },
+        "name": "pending",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/main.tsx#component.0001",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 7,
+        "span_start": 186,
+        "span_end": 198,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {},
+        "process": "renderer",
+        "tag": "StrictMode"
+      }
+    },
+    {
+      "id": "renderer/src/main.tsx#component.0002",
+      "kind": "component",
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 8,
+        "span_start": 203,
+        "span_end": 210,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "attributes": {},
+        "parent": "renderer/src/main.tsx#component.0001",
+        "process": "renderer",
+        "tag": "App"
+      }
+    },
+    {
+      "id": "renderer/src/main.tsx#module_import.0001",
+      "kind": "module_import",
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 1,
+        "span_start": 0,
+        "span_end": 35,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "react",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/main.tsx#module_import.0002",
+      "kind": "module_import",
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 2,
+        "span_start": 36,
+        "span_end": 82,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "react-dom/client",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/main.tsx#module_import.0003",
+      "kind": "module_import",
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 3,
+        "span_start": 83,
+        "span_end": 107,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "./App",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/main.tsx#module_import.0004",
+      "kind": "module_import",
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 4,
+        "span_start": 108,
+        "span_end": 129,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "form": "import",
+        "module": "./style.css",
+        "process": "renderer"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0001",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 1,
+        "span_start": 0,
+        "span_end": 128,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "margin",
+            "value": "0"
+          },
+          {
+            "name": "height",
+            "value": "100%"
+          },
+          {
+            "name": "font-family",
+            "value": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+          }
+        ],
+        "process": "renderer",
+        "selector": "html, body"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0002",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 7,
+        "span_start": 130,
+        "span_end": 242,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "position",
+            "value": "relative"
+          },
+          {
+            "name": "width",
+            "value": "100%"
+          },
+          {
+            "name": "height",
+            "value": "100%"
+          },
+          {
+            "name": "display",
+            "value": "flex"
+          },
+          {
+            "name": "flex-direction",
+            "value": "column"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-root"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0003",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 15,
+        "span_start": 244,
+        "span_end": 505,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "position",
+            "value": "absolute"
+          },
+          {
+            "name": "left",
+            "value": "0"
+          },
+          {
+            "name": "top",
+            "value": "0"
+          },
+          {
+            "name": "width",
+            "value": "100%"
+          },
+          {
+            "name": "height",
+            "value": "8%"
+          },
+          {
+            "name": "min-height",
+            "value": "40px"
+          },
+          {
+            "name": "display",
+            "value": "flex"
+          },
+          {
+            "name": "align-items",
+            "value": "center"
+          },
+          {
+            "name": "gap",
+            "value": "1%"
+          },
+          {
+            "name": "padding",
+            "value": "0 2%"
+          },
+          {
+            "name": "box-sizing",
+            "value": "border-box"
+          },
+          {
+            "name": "background",
+            "value": "#f5f5f5"
+          },
+          {
+            "name": "border-bottom",
+            "value": "1px solid #ddd"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-toolbar"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0004",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 31,
+        "span_start": 507,
+        "span_end": 696,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "height",
+            "value": "60%"
+          },
+          {
+            "name": "min-width",
+            "value": "60px"
+          },
+          {
+            "name": "padding",
+            "value": "0 12px"
+          },
+          {
+            "name": "font-size",
+            "value": "13px"
+          },
+          {
+            "name": "background",
+            "value": "#fff"
+          },
+          {
+            "name": "border",
+            "value": "1px solid #ccc"
+          },
+          {
+            "name": "border-radius",
+            "value": "3px"
+          },
+          {
+            "name": "cursor",
+            "value": "pointer"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-open,\n#window-save"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0005",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 43,
+        "span_start": 698,
+        "span_end": 763,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "background",
+            "value": "#e8e8e8"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-open:hover,\n#window-save:hover"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0006",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 48,
+        "span_start": 765,
+        "span_end": 900,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "flex",
+            "value": "1"
+          },
+          {
+            "name": "font-size",
+            "value": "12px"
+          },
+          {
+            "name": "color",
+            "value": "#666"
+          },
+          {
+            "name": "white-space",
+            "value": "nowrap"
+          },
+          {
+            "name": "overflow",
+            "value": "hidden"
+          },
+          {
+            "name": "text-overflow",
+            "value": "ellipsis"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-filepath"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0007",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 57,
+        "span_start": 902,
+        "span_end": 1217,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "position",
+            "value": "absolute"
+          },
+          {
+            "name": "left",
+            "value": "1%"
+          },
+          {
+            "name": "top",
+            "value": "10%"
+          },
+          {
+            "name": "width",
+            "value": "98%"
+          },
+          {
+            "name": "height",
+            "value": "82%"
+          },
+          {
+            "name": "box-sizing",
+            "value": "border-box"
+          },
+          {
+            "name": "padding",
+            "value": "8px"
+          },
+          {
+            "name": "font-family",
+            "value": "'Monaco', 'Menlo', 'Ubuntu Mono', monospace"
+          },
+          {
+            "name": "font-size",
+            "value": "13px"
+          },
+          {
+            "name": "line-height",
+            "value": "1.5"
+          },
+          {
+            "name": "border",
+            "value": "1px solid #ccc"
+          },
+          {
+            "name": "border-radius",
+            "value": "3px"
+          },
+          {
+            "name": "resize",
+            "value": "none"
+          },
+          {
+            "name": "outline",
+            "value": "none"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-editor"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0008",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 74,
+        "span_start": 1219,
+        "span_end": 1316,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "border-color",
+            "value": "#007acc"
+          },
+          {
+            "name": "box-shadow",
+            "value": "0 0 0 2px rgba(0, 122, 204, 0.2)"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-editor:focus"
+      }
+    },
+    {
+      "id": "renderer/src/style.css#style_rule.0009",
+      "kind": "style_rule",
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 79,
+        "span_start": 1318,
+        "span_end": 1621,
+        "fallback_origin": false
+      },
+      "representability": {
+        "status": "extracted",
+        "reason": null,
+        "detail": null
+      },
+      "semantics": {
+        "declarations": [
+          {
+            "name": "position",
+            "value": "absolute"
+          },
+          {
+            "name": "left",
+            "value": "1%"
+          },
+          {
+            "name": "bottom",
+            "value": "1%"
+          },
+          {
+            "name": "width",
+            "value": "98%"
+          },
+          {
+            "name": "height",
+            "value": "6%"
+          },
+          {
+            "name": "min-height",
+            "value": "24px"
+          },
+          {
+            "name": "display",
+            "value": "flex"
+          },
+          {
+            "name": "align-items",
+            "value": "center"
+          },
+          {
+            "name": "padding",
+            "value": "0 8px"
+          },
+          {
+            "name": "box-sizing",
+            "value": "border-box"
+          },
+          {
+            "name": "font-size",
+            "value": "12px"
+          },
+          {
+            "name": "color",
+            "value": "#666"
+          },
+          {
+            "name": "background",
+            "value": "#fafafa"
+          },
+          {
+            "name": "border",
+            "value": "1px solid #eee"
+          },
+          {
+            "name": "border-radius",
+            "value": "3px"
+          }
+        ],
+        "process": "renderer",
+        "selector": "#window-status"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "contains:renderer/index.html#component.0001->renderer/index.html#component.0002",
+      "subject": "renderer/index.html#component.0001",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 3,
+        "span_start": 35,
+        "span_end": 41,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/index.html#component.0001->renderer/index.html#component.0006",
+      "subject": "renderer/index.html#component.0001",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0006",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 8,
+        "span_start": 226,
+        "span_end": 232,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/index.html#component.0002->renderer/index.html#component.0003",
+      "subject": "renderer/index.html#component.0002",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0003",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 4,
+        "span_start": 46,
+        "span_end": 68,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/index.html#component.0002->renderer/index.html#component.0004",
+      "subject": "renderer/index.html#component.0002",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0004",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 5,
+        "span_start": 73,
+        "span_end": 182,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/index.html#component.0002->renderer/index.html#component.0005",
+      "subject": "renderer/index.html#component.0002",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0005",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 6,
+        "span_start": 187,
+        "span_end": 194,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/index.html#component.0006->renderer/index.html#component.0007",
+      "subject": "renderer/index.html#component.0006",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0007",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 9,
+        "span_start": 237,
+        "span_end": 252,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/index.html#component.0006->renderer/index.html#component.0008",
+      "subject": "renderer/index.html#component.0006",
+      "relation": "contains",
+      "object": "renderer/index.html#component.0008",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/index.html",
+        "line": 10,
+        "span_start": 263,
+        "span_end": 305,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/App.tsx#component.0001->renderer/src/App.tsx#component.0002",
+      "subject": "renderer/src/App.tsx#component.0001",
+      "relation": "contains",
+      "object": "renderer/src/App.tsx#component.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 76,
+        "span_start": 2465,
+        "span_end": 2493,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/App.tsx#component.0001->renderer/src/App.tsx#component.0006",
+      "subject": "renderer/src/App.tsx#component.0001",
+      "relation": "contains",
+      "object": "renderer/src/App.tsx#component.0006",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 87,
+        "span_start": 2882,
+        "span_end": 3044,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/App.tsx#component.0001->renderer/src/App.tsx#component.0007",
+      "subject": "renderer/src/App.tsx#component.0001",
+      "relation": "contains",
+      "object": "renderer/src/App.tsx#component.0007",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 94,
+        "span_start": 3051,
+        "span_end": 3097,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/App.tsx#component.0002->renderer/src/App.tsx#component.0003",
+      "subject": "renderer/src/App.tsx#component.0002",
+      "relation": "contains",
+      "object": "renderer/src/App.tsx#component.0003",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2502,
+        "span_end": 2585,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/App.tsx#component.0002->renderer/src/App.tsx#component.0004",
+      "subject": "renderer/src/App.tsx#component.0002",
+      "relation": "contains",
+      "object": "renderer/src/App.tsx#component.0004",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2627,
+        "span_end": 2710,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/App.tsx#component.0002->renderer/src/App.tsx#component.0005",
+      "subject": "renderer/src/App.tsx#component.0002",
+      "relation": "contains",
+      "object": "renderer/src/App.tsx#component.0005",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 83,
+        "span_start": 2752,
+        "span_end": 2798,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "contains:renderer/src/main.tsx#component.0001->renderer/src/main.tsx#component.0002",
+      "subject": "renderer/src/main.tsx#component.0001",
+      "relation": "contains",
+      "object": "renderer/src/main.tsx#component.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "renderer/src/main.tsx",
+        "line": 8,
+        "span_start": 203,
+        "span_end": 210,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "exposes:preload.ts#preload_bridge.0001->preload.ts#ipc_channel.0001",
+      "subject": "preload.ts#preload_bridge.0001",
+      "relation": "exposes",
+      "object": "preload.ts#ipc_channel.0001",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 4,
+        "span_start": 130,
+        "span_end": 173,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "exposes:preload.ts#preload_bridge.0001->preload.ts#ipc_channel.0002",
+      "subject": "preload.ts#preload_bridge.0001",
+      "relation": "exposes",
+      "object": "preload.ts#ipc_channel.0002",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 5,
+        "span_start": 227,
+        "span_end": 280,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "exposes:preload.ts#preload_bridge.0002->preload.ts#ipc_channel.0003",
+      "subject": "preload.ts#preload_bridge.0002",
+      "relation": "exposes",
+      "object": "preload.ts#ipc_channel.0003",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 9,
+        "span_start": 349,
+        "span_end": 386,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "exposes:preload.ts#preload_bridge.0002->preload.ts#ipc_channel.0004",
+      "subject": "preload.ts#preload_bridge.0002",
+      "relation": "exposes",
+      "object": "preload.ts#ipc_channel.0004",
+      "basis": "extracted",
+      "evidence": [],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 10,
+        "span_start": 406,
+        "span_end": 443,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "handles:renderer/src/App.tsx#event_handler.0001->renderer/src/App.tsx#component.0003",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "handles",
+      "object": "renderer/src/App.tsx#component.0003",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0003",
+        "renderer/src/App.tsx#event_handler.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "handles:renderer/src/App.tsx#event_handler.0002->renderer/src/App.tsx#component.0004",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "handles",
+      "object": "renderer/src/App.tsx#component.0004",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0004",
+        "renderer/src/App.tsx#event_handler.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "handles:renderer/src/App.tsx#event_handler.0003->renderer/src/App.tsx#component.0006",
+      "subject": "renderer/src/App.tsx#event_handler.0003",
+      "relation": "handles",
+      "object": "renderer/src/App.tsx#component.0006",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0006",
+        "renderer/src/App.tsx#event_handler.0003"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 90,
+        "span_start": 2957,
+        "span_end": 2975,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:preload.ts#ipc_channel.0001->main.ts#ipc_channel.0001",
+      "subject": "preload.ts#ipc_channel.0001",
+      "relation": "invokes",
+      "object": "main.ts#ipc_channel.0001",
+      "basis": "derived",
+      "evidence": [
+        "main.ts#ipc_channel.0001",
+        "preload.ts#ipc_channel.0001"
+      ],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 4,
+        "span_start": 130,
+        "span_end": 173,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:preload.ts#ipc_channel.0002->main.ts#ipc_channel.0002",
+      "subject": "preload.ts#ipc_channel.0002",
+      "relation": "invokes",
+      "object": "main.ts#ipc_channel.0002",
+      "basis": "derived",
+      "evidence": [
+        "main.ts#ipc_channel.0002",
+        "preload.ts#ipc_channel.0002"
+      ],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 5,
+        "span_start": 227,
+        "span_end": 280,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:preload.ts#ipc_channel.0003->main.ts#ipc_channel.0003",
+      "subject": "preload.ts#ipc_channel.0003",
+      "relation": "invokes",
+      "object": "main.ts#ipc_channel.0003",
+      "basis": "derived",
+      "evidence": [
+        "main.ts#ipc_channel.0003",
+        "preload.ts#ipc_channel.0003"
+      ],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 9,
+        "span_start": 349,
+        "span_end": 386,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:preload.ts#ipc_channel.0004->main.ts#ipc_channel.0004",
+      "subject": "preload.ts#ipc_channel.0004",
+      "relation": "invokes",
+      "object": "main.ts#ipc_channel.0004",
+      "basis": "derived",
+      "evidence": [
+        "main.ts#ipc_channel.0004",
+        "preload.ts#ipc_channel.0004"
+      ],
+      "provenance": {
+        "file": "preload.ts",
+        "line": 10,
+        "span_start": 406,
+        "span_end": 443,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#bridge_call.0001->preload.ts#preload_bridge.0002",
+      "subject": "renderer/src/App.tsx#bridge_call.0001",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0002",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0002",
+        "renderer/src/App.tsx#bridge_call.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 21,
+        "span_start": 619,
+        "span_end": 643,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#bridge_call.0002->preload.ts#preload_bridge.0001",
+      "subject": "renderer/src/App.tsx#bridge_call.0002",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0001",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0001",
+        "renderer/src/App.tsx#bridge_call.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 23,
+        "span_start": 765,
+        "span_end": 800,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#bridge_call.0003->preload.ts#preload_bridge.0002",
+      "subject": "renderer/src/App.tsx#bridge_call.0003",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0002",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0002",
+        "renderer/src/App.tsx#bridge_call.0003"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 46,
+        "span_start": 1525,
+        "span_end": 1549,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#bridge_call.0004->preload.ts#preload_bridge.0001",
+      "subject": "renderer/src/App.tsx#bridge_call.0004",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0001",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0001",
+        "renderer/src/App.tsx#bridge_call.0004"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 58,
+        "span_start": 1993,
+        "span_end": 2030,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#event_handler.0001->preload.ts#preload_bridge.0001",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0001",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0001",
+        "renderer/src/App.tsx#event_handler.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#event_handler.0001->preload.ts#preload_bridge.0002",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0002",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0002",
+        "renderer/src/App.tsx#event_handler.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#event_handler.0002->preload.ts#preload_bridge.0001",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0001",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0001",
+        "renderer/src/App.tsx#event_handler.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "invokes:renderer/src/App.tsx#event_handler.0002->preload.ts#preload_bridge.0002",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "invokes",
+      "object": "preload.ts#preload_bridge.0002",
+      "basis": "derived",
+      "evidence": [
+        "preload.ts#preload_bridge.0002",
+        "renderer/src/App.tsx#event_handler.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0001->renderer/src/App.tsx#state_store.0001",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0001",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0001",
+        "renderer/src/App.tsx#state_store.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0001->renderer/src/App.tsx#state_store.0002",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0002",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0001",
+        "renderer/src/App.tsx#state_store.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0001->renderer/src/App.tsx#state_store.0003",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0003",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0001",
+        "renderer/src/App.tsx#state_store.0003"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0001->renderer/src/App.tsx#state_store.0004",
+      "subject": "renderer/src/App.tsx#event_handler.0001",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0004",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0001",
+        "renderer/src/App.tsx#state_store.0004"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 77,
+        "span_start": 2549,
+        "span_end": 2561,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0002->renderer/src/App.tsx#state_store.0002",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0002",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0002",
+        "renderer/src/App.tsx#state_store.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0002->renderer/src/App.tsx#state_store.0003",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0003",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0002",
+        "renderer/src/App.tsx#state_store.0003"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0002->renderer/src/App.tsx#state_store.0004",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0004",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0002",
+        "renderer/src/App.tsx#state_store.0004"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "mutates:renderer/src/App.tsx#event_handler.0003->renderer/src/App.tsx#state_store.0001",
+      "subject": "renderer/src/App.tsx#event_handler.0003",
+      "relation": "mutates",
+      "object": "renderer/src/App.tsx#state_store.0001",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0003",
+        "renderer/src/App.tsx#state_store.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 90,
+        "span_start": 2957,
+        "span_end": 2975,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "reads:renderer/src/App.tsx#event_handler.0002->renderer/src/App.tsx#state_store.0001",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "reads",
+      "object": "renderer/src/App.tsx#state_store.0001",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0002",
+        "renderer/src/App.tsx#state_store.0001"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "reads:renderer/src/App.tsx#event_handler.0002->renderer/src/App.tsx#state_store.0002",
+      "subject": "renderer/src/App.tsx#event_handler.0002",
+      "relation": "reads",
+      "object": "renderer/src/App.tsx#state_store.0002",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#event_handler.0002",
+        "renderer/src/App.tsx#state_store.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/App.tsx",
+        "line": 80,
+        "span_start": 2674,
+        "span_end": 2686,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "styles:renderer/src/style.css#style_rule.0002->renderer/src/App.tsx#component.0001",
+      "subject": "renderer/src/style.css#style_rule.0002",
+      "relation": "styles",
+      "object": "renderer/src/App.tsx#component.0001",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0001",
+        "renderer/src/style.css#style_rule.0002"
+      ],
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 7,
+        "span_start": 130,
+        "span_end": 242,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "styles:renderer/src/style.css#style_rule.0003->renderer/src/App.tsx#component.0002",
+      "subject": "renderer/src/style.css#style_rule.0003",
+      "relation": "styles",
+      "object": "renderer/src/App.tsx#component.0002",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0002",
+        "renderer/src/style.css#style_rule.0003"
+      ],
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 15,
+        "span_start": 244,
+        "span_end": 505,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "styles:renderer/src/style.css#style_rule.0006->renderer/src/App.tsx#component.0005",
+      "subject": "renderer/src/style.css#style_rule.0006",
+      "relation": "styles",
+      "object": "renderer/src/App.tsx#component.0005",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0005",
+        "renderer/src/style.css#style_rule.0006"
+      ],
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 48,
+        "span_start": 765,
+        "span_end": 900,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "styles:renderer/src/style.css#style_rule.0007->renderer/src/App.tsx#component.0006",
+      "subject": "renderer/src/style.css#style_rule.0007",
+      "relation": "styles",
+      "object": "renderer/src/App.tsx#component.0006",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0006",
+        "renderer/src/style.css#style_rule.0007"
+      ],
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 57,
+        "span_start": 902,
+        "span_end": 1217,
+        "fallback_origin": false
+      }
+    },
+    {
+      "id": "styles:renderer/src/style.css#style_rule.0009->renderer/src/App.tsx#component.0007",
+      "subject": "renderer/src/style.css#style_rule.0009",
+      "relation": "styles",
+      "object": "renderer/src/App.tsx#component.0007",
+      "basis": "derived",
+      "evidence": [
+        "renderer/src/App.tsx#component.0007",
+        "renderer/src/style.css#style_rule.0009"
+      ],
+      "provenance": {
+        "file": "renderer/src/style.css",
+        "line": 79,
+        "span_start": 1318,
+        "span_end": 1621,
+        "fallback_origin": false
+      }
+    }
+  ]
+}

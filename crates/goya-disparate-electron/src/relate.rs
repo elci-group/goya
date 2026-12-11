@@ -13,7 +13,7 @@ use goya_fair::{
     Basis, ElementKind, ElementProvenance, FairElement, FairRelationship, FrameworkDetection,
     Relation, SemanticsValue,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn str_of<'e>(e: &'e FairElement, key: &str) -> Option<&'e str> {
     match e.semantics.get(key) {
@@ -53,47 +53,132 @@ fn html_id(e: &FairElement) -> Option<&str> {
 pub type Entry = (String, &'static str, String);
 
 /// Entry points. `main` comes from `package.json`; `preload` and the renderer
-/// page from that file's windows; renderer scripts and styles from that page.
+/// page from that file's windows; renderer scripts and styles from the
+/// pages, and the pages' relative imports from those scripts. A page that no
+/// window reaches still makes its scripts renderer code, and a root-relative
+/// reference (`/src/main.tsx`, the shape bundlers emit for a root beside the
+/// page) resolves when exactly one candidate exists in the tree.
 pub fn topology(
     main: Option<(String, String)>,
     elements: &[FairElement],
     html_out: &BTreeMap<String, HtmlOutput>,
+    manifest_paths: &BTreeSet<&str>,
 ) -> Vec<Entry> {
     let mut entries = Vec::new();
-    let Some((main, manifest_id)) = main else {
-        return entries;
-    };
-    entries.push((main.clone(), "main", manifest_id));
-    let mut pages = Vec::new();
-    for e in elements.iter().filter(|e| e.provenance.file == main) {
-        if let Some(p) = str_of(e, "preload_path") {
-            entries.push((p.to_string(), "preload", e.id.clone()));
+    let mut renderers: Vec<(String, String)> = Vec::new();
+    if let Some((main, manifest_id)) = main {
+        entries.push((main.clone(), "main", manifest_id));
+        let mut pages = Vec::new();
+        for e in elements.iter().filter(|e| e.provenance.file == main) {
+            if let Some(p) = str_of(e, "preload_path") {
+                entries.push((p.to_string(), "preload", e.id.clone()));
+            }
+            if let Some(p) = str_of(e, "resolved_path") {
+                entries.push((p.to_string(), "renderer", e.id.clone()));
+                pages.push(p.to_string());
+            }
         }
-        if let Some(p) = str_of(e, "resolved_path") {
-            entries.push((p.to_string(), "renderer", e.id.clone()));
-            pages.push(p.to_string());
+        for page in pages {
+            if let Some(out) = html_out.get(&page) {
+                collect_page_references(&page, out, manifest_paths, &mut entries, &mut renderers);
+            }
         }
     }
-    for page in pages {
-        let Some(out) = html_out.get(&page) else {
-            continue;
-        };
-        let dir = js::parent_dir(&page);
-        for (reference, id) in out.scripts.iter().chain(&out.stylesheets) {
-            if reference.contains(':') || reference.starts_with('/') {
+    // Every page in the tree is renderer material, reached from main or not.
+    for (page, out) in html_out {
+        collect_page_references(page, out, manifest_paths, &mut entries, &mut renderers);
+    }
+    // A renderer script's relative imports are renderer code too, resolved
+    // against the importing file and matched against the manifest. An
+    // extensionless specifier resolves over a fixed candidate order, and the
+    // join needs exactly one existing candidate.
+    const EXTENSIONS: &[&str] = &[".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"];
+    let mut seen: BTreeSet<String> = renderers.iter().map(|(p, _)| p.clone()).collect();
+    while let Some((file, evidence)) = renderers.pop() {
+        for e in elements
+            .iter()
+            .filter(|e| e.kind == ElementKind::ModuleImport && e.provenance.file == file)
+        {
+            let Some(module) = str_of(e, "module") else {
+                continue;
+            };
+            if !module.starts_with("./") && !module.starts_with("../") {
                 continue;
             }
+            let Some(base) = js::normalise(&format!("{}/{}", js::parent_dir(&file), module)) else {
+                continue;
+            };
+            let mut candidates = vec![base.clone()];
+            candidates.extend(
+                EXTENSIONS
+                    .iter()
+                    .map(|ext| format!("{base}{ext}"))
+                    .collect::<Vec<String>>(),
+            );
+            if base.rsplit('/').next().is_some_and(|name| !name.is_empty()) {
+                candidates.extend(
+                    EXTENSIONS
+                        .iter()
+                        .map(|ext| format!("{base}/index{ext}"))
+                        .collect::<Vec<String>>(),
+                );
+            }
+            let existing: Vec<&String> = candidates
+                .iter()
+                .filter(|p| manifest_paths.contains(p.as_str()))
+                .collect();
+            if existing.len() != 1 {
+                continue;
+            }
+            let joined = existing[0].clone();
+            entries.push((joined.clone(), "renderer", e.id.clone()));
+            if seen.insert(joined.clone()) {
+                renderers.push((joined, e.id.clone()));
+            }
+        }
+        let _ = evidence;
+    }
+    entries
+}
+
+/// Records one page's scripts and stylesheets as renderer entry points. A
+/// root-relative reference resolves against the page's directory and the
+/// tree root; the join needs exactly one existing candidate.
+fn collect_page_references(
+    page: &str,
+    out: &HtmlOutput,
+    manifest_paths: &BTreeSet<&str>,
+    entries: &mut Vec<Entry>,
+    renderers: &mut Vec<(String, String)>,
+) {
+    let dir = js::parent_dir(page);
+    for (reference, id) in out.scripts.iter().chain(&out.stylesheets) {
+        if reference.contains(':') {
+            continue;
+        }
+        let candidates: Vec<String> = if let Some(rest) = reference.strip_prefix('/') {
+            [js::normalise(&format!("{dir}/{rest}")), js::normalise(rest)]
+                .into_iter()
+                .flatten()
+                .collect()
+        } else {
             let joined = if dir.is_empty() {
                 reference.clone()
             } else {
                 format!("{dir}/{reference}")
             };
-            if let Some(p) = js::normalise(&joined) {
-                entries.push((p, "renderer", id.clone()));
-            }
+            js::normalise(&joined).into_iter().collect()
+        };
+        let existing: Vec<&String> = candidates
+            .iter()
+            .filter(|p| manifest_paths.contains(p.as_str()))
+            .collect();
+        if existing.len() == 1 {
+            let path = existing[0].clone();
+            entries.push((path.clone(), "renderer", id.clone()));
+            renderers.push((path, id.clone()));
         }
     }
-    entries
 }
 
 struct Builder {
@@ -185,11 +270,14 @@ pub fn relationships(elements: &[FairElement]) -> Vec<FairRelationship> {
         }
     }
 
-    // exposes: a bridge member that calls ipcRenderer inside the bridge object.
+    // exposes: a bridge member that calls ipcRenderer inside the bridge
+    // object — contained in an inline object, or anywhere in the same file
+    // when the object is a module-scope `const` exposed by name.
     for bridge in of_kind(ElementKind::PreloadBridge) {
         let Some(members) = map_of(bridge, "members") else {
             continue;
         };
+        let by_binding = str_of(bridge, "exposed_via") == Some("binding");
         let mut calls: Vec<String> = Vec::new();
         for member in members.values() {
             if let SemanticsValue::Map(m) = member {
@@ -206,8 +294,11 @@ pub fn relationships(elements: &[FairElement]) -> Vec<FairRelationship> {
             else {
                 continue;
             };
+            let same_file = ipc.provenance.file == bridge.provenance.file;
+            let contained = within(&ipc.provenance, &bridge.provenance);
             if str_of(ipc, "side") == Some("renderer")
-                && within(&ipc.provenance, &bridge.provenance)
+                && same_file
+                && (contained || by_binding)
                 && calls.contains(&format!("{method} {channel}"))
             {
                 b.add(
@@ -282,10 +373,22 @@ pub fn relationships(elements: &[FairElement]) -> Vec<FairRelationship> {
         }
     }
 
-    // handles / styles: by DOM ID.
+    // handles / styles: by DOM ID, and a class rule styles every component
+    // that carries the class token (`class` in markup, `className` in JSX).
     let component_with_id = |id: &str| {
         unique(elements, |c| {
             c.kind == ElementKind::Component && html_id(c) == Some(id)
+        })
+    };
+    let has_class = |c: &FairElement, token: &str| {
+        map_of(c, "attributes").is_some_and(|attrs| {
+            attrs.iter().any(|(key, value)| {
+                (key == "class" || key == "className")
+                    && match value {
+                        SemanticsValue::Str(v) => v.split_whitespace().any(|t| t == token),
+                        _ => false,
+                    }
+            })
         })
     };
     for h in of_kind(ElementKind::EventHandler) {
@@ -299,14 +402,23 @@ pub fn relationships(elements: &[FairElement]) -> Vec<FairRelationship> {
     }
     for rule in of_kind(ElementKind::StyleRule) {
         let selector = str_of(rule, "selector").unwrap_or("");
-        let simple = selector.strip_prefix('#').filter(|id| {
-            !id.is_empty()
-                && id
+        let simple = |rest: &str| {
+            !rest.is_empty()
+                && rest
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        });
-        if let Some(c) = simple.and_then(component_with_id) {
-            b.add(rule, Relation::Styles, c, Basis::Derived, &rule.provenance);
+        };
+        if let Some(id) = selector.strip_prefix('#').filter(|id| simple(id)) {
+            if let Some(c) = component_with_id(id) {
+                b.add(rule, Relation::Styles, c, Basis::Derived, &rule.provenance);
+            }
+        } else if let Some(class) = selector.strip_prefix('.').filter(|c| simple(c)) {
+            for c in elements
+                .iter()
+                .filter(|c| c.kind == ElementKind::Component && has_class(c, class))
+            {
+                b.add(rule, Relation::Styles, c, Basis::Derived, &rule.provenance);
+            }
         }
     }
 
@@ -331,36 +443,49 @@ pub fn relationships(elements: &[FairElement]) -> Vec<FairRelationship> {
     b.out.into_values().collect()
 }
 
-/// Electron, from the package manifest's dependencies and `electron` imports.
+/// Frameworks, from the package manifest's dependencies and module imports:
+/// the declared version, and every import that names the framework or a
+/// subpath of it (`react-dom/client` evidences `react`).
 pub fn frameworks(elements: &[FairElement]) -> Vec<FrameworkDetection> {
-    let mut evidence = Vec::new();
-    let mut version = None;
-    for e in elements {
-        match e.kind {
-            ElementKind::PackageManifest => {
-                for key in ["dependencies", "devDependencies", "optionalDependencies"] {
-                    if let Some(SemanticsValue::Str(v)) =
-                        map_of(e, key).and_then(|m| m.get("electron"))
-                    {
-                        version.get_or_insert_with(|| v.clone());
-                        if !evidence.contains(&e.id) {
-                            evidence.push(e.id.clone());
+    let names = ["electron", "react"];
+    let mut detections = Vec::new();
+    for name in names {
+        let mut evidence = Vec::new();
+        let mut version = None;
+        for e in elements {
+            match e.kind {
+                ElementKind::PackageManifest => {
+                    for key in ["dependencies", "devDependencies", "optionalDependencies"] {
+                        if let Some(SemanticsValue::Str(v)) =
+                            map_of(e, key).and_then(|m| m.get(name))
+                        {
+                            version.get_or_insert_with(|| v.clone());
+                            if !evidence.contains(&e.id) {
+                                evidence.push(e.id.clone());
+                            }
                         }
                     }
                 }
+                ElementKind::ModuleImport => {
+                    let module = str_of(e, "module").unwrap_or("");
+                    if module == name
+                        || module
+                            .strip_prefix(name)
+                            .is_some_and(|r| r.starts_with('/'))
+                    {
+                        evidence.push(e.id.clone())
+                    }
+                }
+                _ => {}
             }
-            ElementKind::ModuleImport if str_of(e, "module") == Some("electron") => {
-                evidence.push(e.id.clone())
-            }
-            _ => {}
+        }
+        if !evidence.is_empty() {
+            detections.push(FrameworkDetection {
+                framework: name.into(),
+                version,
+                evidence,
+            });
         }
     }
-    if evidence.is_empty() {
-        return Vec::new();
-    }
-    vec![FrameworkDetection {
-        framework: "electron".into(),
-        version,
-        evidence,
-    }]
+    detections
 }

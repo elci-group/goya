@@ -29,6 +29,25 @@ pub struct JsOutput {
     pub exposed_keys: BTreeSet<String>,
 }
 
+/// What a named function body does, recorded so that a JSX handler given only
+/// the function's name can still be described. The same no-control-flow limit
+/// applies: every assignment in the body is counted, whatever the branches.
+#[derive(Default)]
+pub struct FnSummary {
+    pub prevents_default: bool,
+    pub window_calls: BTreeSet<String>,
+    pub mutates: BTreeSet<String>,
+    pub reads: BTreeSet<String>,
+}
+
+/// One open JSX element. `None` marks a fragment, which produces no element of
+/// its own: children attach to the nearest real ancestor.
+struct OpenJsx {
+    component: Option<usize>,
+    text: String,
+    expressions: Vec<String>,
+}
+
 fn source_type(path: &str) -> SourceType {
     if path.ends_with(".cjs") {
         SourceType::cjs()
@@ -73,6 +92,12 @@ pub fn extract(text: &str, em: &mut Emitter) -> JsOutput {
         lets: BTreeMap::new(),
         depth: 0,
         handler_depth: 0,
+        hook_state: BTreeMap::new(),
+        hook_setters: BTreeMap::new(),
+        fns: BTreeMap::new(),
+        const_members: BTreeMap::new(),
+        handled_hooks: BTreeSet::new(),
+        jsx_stack: Vec::new(),
         out: JsOutput {
             bridge_candidates: Vec::new(),
             exposed_keys: BTreeSet::new(),
@@ -104,6 +129,19 @@ struct Walker<'t, 'e> {
     lets: BTreeMap<String, LetInfo>,
     depth: usize,
     handler_depth: usize,
+    /// React state local → state name (`count` for `const [count, …] = useState`).
+    hook_state: BTreeMap<String, String>,
+    /// React setter local → state name (`setCount` for `count`).
+    hook_setters: BTreeMap<String, String>,
+    /// Named function bodies, for JSX handlers written as a bare identifier.
+    fns: BTreeMap<String, FnSummary>,
+    /// Module-scope `const` object literals and their members' IPC calls, by
+    /// local name, for bridges exposed through a named object.
+    const_members: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+    /// Spans of hook calls already handled through their declarator.
+    handled_hooks: BTreeSet<(u32, u32)>,
+    /// Open JSX elements, innermost last. `None` marks a fragment.
+    jsx_stack: Vec<OpenJsx>,
     out: JsOutput,
 }
 
@@ -123,20 +161,74 @@ fn string_arg<'a>(args: &'a [Argument<'a>], index: usize) -> Option<&'a str> {
 }
 
 /// `require('<literal>')`, possibly followed by `.member`.
+/// `require('<literal>')`, possibly followed by `.member`. A TypeScript or
+/// Babel interop wrapper around the call (`__importDefault(require("x"))`)
+/// is unwrapped, up to three layers.
 fn require_target(expr: &Expression<'_>) -> Option<(String, Option<String>)> {
+    require_target_at(expr, 0)
+}
+
+fn require_target_at(expr: &Expression<'_>, depth: usize) -> Option<(String, Option<String>)> {
     match expr.without_parentheses() {
         Expression::CallExpression(call) if is_require(&call.callee) => {
             string_arg(&call.arguments, 0).map(|m| (canonical_module(m), None))
         }
-        Expression::StaticMemberExpression(m) => require_target(&m.object)
+        Expression::StaticMemberExpression(m) => require_target_at(&m.object, depth)
             .filter(|(_, member)| member.is_none())
             .map(|(module, _)| (module, Some(m.property.name.as_str().to_string()))),
+        Expression::CallExpression(call) if depth < 3 && call.arguments.len() == 1 => {
+            require_target_at(call.arguments[0].as_expression()?, depth + 1)
+        }
         _ => None,
     }
 }
 
 fn is_require(callee: &Expression<'_>) -> bool {
     matches!(callee.without_parentheses(), Expression::Identifier(id) if id.name.as_str() == "require")
+}
+
+/// The tag of a JSX element, as written (`main`, `App`, `React.Fragment`).
+fn jsx_tag_name(name: &JSXElementName<'_>) -> String {
+    match name {
+        JSXElementName::Identifier(id) => id.name.as_str().to_string(),
+        JSXElementName::IdentifierReference(id) => id.name.as_str().to_string(),
+        JSXElementName::NamespacedName(n) => {
+            format!("{}:{}", n.namespace.name.as_str(), n.name.name.as_str())
+        }
+        JSXElementName::MemberExpression(m) => format!(
+            "{}.{}",
+            jsx_object_name(&m.object),
+            m.property.name.as_str()
+        ),
+        JSXElementName::ThisExpression(_) => "this".to_string(),
+    }
+}
+
+fn jsx_object_name(obj: &JSXMemberExpressionObject<'_>) -> String {
+    match obj {
+        JSXMemberExpressionObject::IdentifierReference(id) => id.name.as_str().to_string(),
+        JSXMemberExpressionObject::MemberExpression(m) => format!(
+            "{}.{}",
+            jsx_object_name(&m.object),
+            m.property.name.as_str()
+        ),
+        JSXMemberExpressionObject::ThisExpression(_) => "this".to_string(),
+    }
+}
+
+fn jsx_attr_name(name: &JSXAttributeName<'_>) -> String {
+    match name {
+        JSXAttributeName::Identifier(id) => id.name.as_str().to_string(),
+        JSXAttributeName::NamespacedName(n) => {
+            format!("{}:{}", n.namespace.name.as_str(), n.name.name.as_str())
+        }
+    }
+}
+
+/// A lowercase `on…` attribute is a React synthetic event handler. JSX names
+/// are camelCase (`onClick`), unlike DOM property assignments (`onclick`).
+fn is_jsx_handler(name: &str) -> bool {
+    name.len() > 2 && name.starts_with("on") && name[2..].chars().all(|c| c.is_ascii_alphabetic())
 }
 
 fn chain_with(
@@ -340,13 +432,23 @@ impl<'t, 'e> Walker<'t, 'e> {
         SemanticsValue::Map(map)
     }
 
-    /// Resolves `path.join(__dirname, 'a', …)` (or `path.resolve`) in this file.
+    /// Resolves `path.join(__dirname, 'a', …)` (or `path.resolve`) in this
+    /// file to the raw joined path, without normalising it: the caller
+    /// decides whether the result stays under the extraction root. A
+    /// bundler's CommonJS interop renames the module and adds a `.default`
+    /// link (`node_path_1.default.join`), so the module prefix is matched
+    /// after undoing that link.
     fn dirname_path(&self, expr: &Expression<'_>) -> Option<String> {
         let Expression::CallExpression(call) = expr.without_parentheses() else {
             return None;
         };
         let callee = self.chain(&call.callee)?;
-        if callee != "path.join" && callee != "path.resolve" {
+        let (module, method) = callee.rsplit_once('.')?;
+        if method != "join" && method != "resolve" {
+            return None;
+        }
+        let module = module.strip_suffix(".default").unwrap_or(module);
+        if module != "path" && module != "node:path" {
             return None;
         }
         let mut args = call.arguments.iter();
@@ -362,22 +464,77 @@ impl<'t, 'e> Walker<'t, 'e> {
             joined.push('/');
             joined.push_str(lit.value.as_str());
         }
-        normalise(&joined)
+        Some(joined)
     }
 
     fn scan(&self, expr: &Expression<'_>) -> Scan<'_> {
-        let mut scan = Scan {
+        let mut scan = self.make_scan();
+        scan.visit_expression(expr);
+        scan
+    }
+
+    fn scan_arrow(&self, arrow: &ArrowFunctionExpression<'_>) -> FnSummary {
+        let mut scan = self.make_scan();
+        match &arrow.body {
+            ArrowFunctionBody::FunctionBody(body) => scan.visit_function_body(body),
+            expr => {
+                if let Some(e) = expr.as_expression() {
+                    scan.visit_expression(e);
+                }
+            }
+        }
+        FnSummary {
+            prevents_default: scan.prevents_default,
+            window_calls: scan.window_calls,
+            mutates: scan.mutates,
+            reads: scan.reads,
+        }
+    }
+
+    fn scan_function(&self, function: &Function<'_>) -> FnSummary {
+        let mut scan = self.make_scan();
+        scan.visit_function(function, ScopeFlags::empty());
+        FnSummary {
+            prevents_default: scan.prevents_default,
+            window_calls: scan.window_calls,
+            mutates: scan.mutates,
+            reads: scan.reads,
+        }
+    }
+
+    fn make_scan(&self) -> Scan<'_> {
+        Scan {
             bindings: &self.bindings,
             windows: &self.windows,
             lets: &self.lets,
+            hook_state: &self.hook_state,
+            hook_setters: &self.hook_setters,
             prevents_default: false,
             window_calls: BTreeSet::new(),
             mutates: BTreeSet::new(),
             reads: BTreeSet::new(),
             ipc: BTreeSet::new(),
-        };
-        scan.visit_expression(expr);
-        scan
+        }
+    }
+
+    fn summary(&self, expr: &Expression<'_>) -> FnSummary {
+        let scan = self.scan(expr);
+        FnSummary {
+            prevents_default: scan.prevents_default,
+            window_calls: scan.window_calls,
+            mutates: scan.mutates,
+            reads: scan.reads,
+        }
+    }
+
+    /// The hook name of a call whose callee resolves to `react.<use…>`.
+    fn react_hook<'a>(&self, callee: &'a Expression<'a>) -> Option<String> {
+        let chain = self.chain(callee)?;
+        let rest = chain.strip_prefix("react.")?;
+        (rest.len() > 3
+            && rest.starts_with("use")
+            && rest.chars().all(|c| c.is_ascii_alphanumeric()))
+        .then(|| rest.to_string())
     }
 
     fn ipc(&mut self, call: &CallExpression<'_>, side: &str, method: &str) {
@@ -429,7 +586,34 @@ impl<'t, 'e> Walker<'t, 'e> {
         sem.insert("event".into(), s(event));
         sem.insert("target".into(), target);
         sem.insert("via".into(), s(via));
-        if let Some(handler) = handler {
+        // A handler written as a bare identifier resolves to the recorded body
+        // of that local, when one was kept.
+        let named = handler.and_then(|h| match h.without_parentheses() {
+            Expression::Identifier(id) => self.fns.get(id.name.as_str()).map(|summary| {
+                (
+                    summary.prevents_default,
+                    summary.window_calls.clone(),
+                    summary.mutates.clone(),
+                    summary.reads.clone(),
+                )
+            }),
+            _ => None,
+        });
+        if let Some((prevents, window_calls, mutates, reads)) = named {
+            sem.insert("prevents_default".into(), b(prevents));
+            if !window_calls.is_empty() {
+                sem.insert(
+                    "window_calls".into(),
+                    list(window_calls.iter().map(|c| s(c.clone()))),
+                );
+            }
+            if !mutates.is_empty() {
+                sem.insert("mutates".into(), list(mutates.iter().map(|m| s(m.clone()))));
+            }
+            if !reads.is_empty() {
+                sem.insert("reads".into(), list(reads.iter().map(|r| s(r.clone()))));
+            }
+        } else if let Some(handler) = handler {
             let scan = self.scan(handler);
             sem.insert("prevents_default".into(), b(scan.prevents_default));
             if !scan.window_calls.is_empty() {
@@ -447,7 +631,7 @@ impl<'t, 'e> Walker<'t, 'e> {
             if !scan.reads.is_empty() {
                 sem.insert(
                     "reads".into(),
-                    list(scan.reads.iter().map(|m| s(m.clone()))),
+                    list(scan.reads.iter().map(|r| s(r.clone()))),
                 );
             }
         }
@@ -516,6 +700,17 @@ impl<'t, 'e> Walker<'t, 'e> {
             }
             return;
         }
+        // React hooks. A hook reached through a declarator was already
+        // handled there, where `useState` learns its state name.
+        if let Some(hook) = self.react_hook(&call.callee) {
+            if self
+                .handled_hooks
+                .contains(&(call.span.start, call.span.end))
+            {
+                return;
+            }
+            return self.react_hook_call(call, &hook, None);
+        }
         let Some(callee) = self.chain(&call.callee) else {
             return;
         };
@@ -531,7 +726,10 @@ impl<'t, 'e> Walker<'t, 'e> {
         if callee == "electron.contextBridge.exposeInMainWorld" {
             return self.preload_bridge(call);
         }
-        if head == "electron.app" || head.starts_with("BrowserWindow(instance)") {
+        if head == "electron.app"
+            || head == "electron.BrowserWindow"
+            || head.starts_with("BrowserWindow(instance)")
+        {
             let api = callee.replacen("electron.", "", 1);
             let mut sem = Semantics::new();
             sem.insert("api".into(), s(api));
@@ -540,21 +738,31 @@ impl<'t, 'e> Walker<'t, 'e> {
             }
             if matches!(method, "loadFile" | "loadURL") {
                 if let Some(arg) = call.arguments.first().and_then(|a| a.as_expression()) {
-                    let resolved = match (
-                        method,
-                        self.dirname_path(arg),
-                        string_arg(&call.arguments, 0),
-                    ) {
-                        ("loadFile", Some(p), _) => Some(p),
-                        // loadFile resolves a relative path against the app root.
+                    let joined = self.dirname_path(arg);
+                    let literal = string_arg(&call.arguments, 0);
+                    // loadFile resolves a relative path against the app root.
+                    let resolved = match (method, joined.as_deref(), literal.as_deref()) {
+                        ("loadFile", Some(raw), _) => normalise(raw),
                         ("loadFile", None, Some(lit)) => normalise(lit),
                         _ => None,
                     };
-                    match resolved {
-                        Some(p) => {
+                    match (method, joined.as_deref(), resolved) {
+                        (_, _, Some(p)) => {
                             sem.insert("resolved_path".into(), s(p));
                         }
-                        None => {
+                        // A loadFile target that climbs above the extraction
+                        // root is still resolved — the expression is
+                        // deterministic — but the page it names is not part
+                        // of this material, so the join target is recorded
+                        // as such.
+                        ("loadFile", Some(raw), None) => {
+                            sem.insert(
+                                "resolved_path".into(),
+                                s(raw.strip_prefix('/').unwrap_or(raw).to_string()),
+                            );
+                            sem.insert("outside_root".into(), b(true));
+                        }
+                        _ => {
                             sem.insert("target".into(), self.literal(arg));
                         }
                     }
@@ -621,13 +829,257 @@ impl<'t, 'e> Walker<'t, 'e> {
         }
         if self.handler_depth == 0 {
             let parts: Vec<&str> = callee.split('.').collect();
-            if parts.len() == 3 && parts[0] == "window" {
+            // `window.<key>.<member>` and nested paths
+            // `window.<key>.<member>.<sub>` join the same bridge members.
+            if parts.len() >= 3 && parts[0] == "window" {
                 self.out.bridge_candidates.push(BridgeCandidate {
                     span: (call.span.start, call.span.end),
                     key: parts[1].to_string(),
-                    member: parts[2].to_string(),
+                    member: parts[2..].join("."),
                 });
             }
+        }
+    }
+
+    /// A `useState` declarator: `const [count, setCount] = useState('0')`.
+    /// The destructured local is the state name; the setter is recorded so
+    /// handler scans can read `setCount(…)` as a mutation of `count`.
+    fn react_state(&mut self, call: &CallExpression<'_>, state: &str, setter: Option<&str>) {
+        self.hook_state.insert(state.to_string(), state.to_string());
+        if let Some(setter) = setter {
+            self.hook_setters
+                .insert(setter.to_string(), state.to_string());
+        }
+        let mut sem = Semantics::new();
+        sem.insert("name".into(), s(state));
+        sem.insert("hook".into(), s("useState"));
+        if let Some(arg) = call.arguments.first().and_then(|a| a.as_expression()) {
+            sem.insert("initial".into(), self.literal(arg));
+        }
+        self.em.emit(
+            ElementKind::StateStore,
+            Self::origin(call.span),
+            Status::Extracted,
+            sem,
+        );
+    }
+
+    /// Any other `react.use…` call: an effect, a memoised callback, a ref.
+    fn react_hook_call(&mut self, call: &CallExpression<'_>, hook: &str, binding: Option<&str>) {
+        let mut sem = Semantics::new();
+        sem.insert("hook".into(), s(hook));
+        if let Some(name) = binding {
+            sem.insert("name".into(), s(name));
+        }
+        let callback = call.arguments.first().and_then(|a| a.as_expression());
+        if let Some(cb) = callback {
+            let scan = self.scan(cb);
+            if scan.prevents_default {
+                sem.insert("prevents_default".into(), b(true));
+            }
+            if !scan.window_calls.is_empty() {
+                sem.insert(
+                    "window_calls".into(),
+                    list(scan.window_calls.iter().map(|c| s(c.clone()))),
+                );
+            }
+            if !scan.mutates.is_empty() {
+                sem.insert(
+                    "mutates".into(),
+                    list(scan.mutates.iter().map(|m| s(m.clone()))),
+                );
+            }
+            if !scan.reads.is_empty() {
+                sem.insert(
+                    "reads".into(),
+                    list(scan.reads.iter().map(|r| s(r.clone()))),
+                );
+            }
+        }
+        if let Some(dep) = call.arguments.get(1).and_then(|a| a.as_expression()) {
+            sem.insert("dependencies".into(), self.literal(dep));
+        }
+        self.em.emit(
+            ElementKind::Hook,
+            Self::origin(call.span),
+            Status::Extracted,
+            sem,
+        );
+        if matches!(hook, "useCallback" | "useMemo") {
+            if let (Some(name), Some(cb)) = (binding, callback) {
+                let summary = self.summary(cb);
+                self.fns.insert(name.to_string(), summary);
+            }
+        }
+    }
+
+    /// Emits the `component` for one JSX element and its `on*` handlers, then
+    /// descends into children. Fragments are transparent.
+    fn jsx_element<'a>(&mut self, it: &JSXElement<'a>) {
+        let opening = &it.opening_element;
+        let tag = jsx_tag_name(&opening.name);
+        let mut attrs = BTreeMap::new();
+        let mut handlers: Vec<(oxc_span::Span, String, Option<&Expression<'a>>)> = Vec::new();
+        let mut attr_elements: Vec<&JSXElement<'a>> = Vec::new();
+        let mut dom_id: Option<String> = None;
+        for item in &opening.attributes {
+            match item {
+                JSXAttributeItem::Attribute(a) => {
+                    let name = jsx_attr_name(&a.name);
+                    match &a.value {
+                        Some(JSXAttributeValue::StringLiteral(l)) => {
+                            if name == "id" {
+                                dom_id = Some(l.value.as_str().to_string());
+                            }
+                            attrs.insert(name, s(l.value.as_str()));
+                        }
+                        Some(JSXAttributeValue::ExpressionContainer(c)) => {
+                            let expr = c.expression.as_expression();
+                            match expr {
+                                None => {
+                                    attrs.insert(name, s(""));
+                                }
+                                Some(expr) => {
+                                    let text =
+                                        self.slice(oxc_span::GetSpan::span(expr)).to_string();
+                                    if is_jsx_handler(&name) {
+                                        attrs.insert(name.clone(), s(text.clone()));
+                                        // React names the synthetic event after
+                                        // the attribute: `onClick` is `click`.
+                                        handlers.push((
+                                            c.span,
+                                            name[2..].to_ascii_lowercase(),
+                                            Some(expr),
+                                        ));
+                                    } else {
+                                        if name == "id" {
+                                            dom_id = Some(text.clone());
+                                        }
+                                        attrs.insert(name, s(text));
+                                        self.visit_expression(expr);
+                                    }
+                                }
+                            }
+                        }
+                        Some(JSXAttributeValue::Element(e)) => {
+                            attr_elements.push(e.as_ref());
+                            attrs.insert(name, s(self.slice(e.span)));
+                        }
+                        Some(JSXAttributeValue::Fragment(f)) => {
+                            attrs.insert(name, s(self.slice(f.span)));
+                        }
+                        None => {
+                            attrs.insert(name, s(""));
+                        }
+                    }
+                }
+                JSXAttributeItem::SpreadAttribute(sp) => {
+                    attrs.insert(
+                        format!("[spread@{}]", sp.span.start),
+                        self.expression_text(sp.span),
+                    );
+                }
+            }
+        }
+        let mut sem = Semantics::new();
+        sem.insert("tag".into(), s(tag.clone()));
+        if let Some(parent) = self.jsx_stack.iter().rev().find_map(|o| o.component) {
+            let parent_id = self.em.elements[parent].id.clone();
+            sem.insert("parent".into(), s(parent_id));
+        }
+        sem.insert("attributes".into(), SemanticsValue::Map(attrs));
+        let index = self.em.emit(
+            ElementKind::Component,
+            Self::origin(opening.span),
+            Status::Extracted,
+            sem,
+        );
+        let mut deferred: Vec<&Expression<'a>> = Vec::new();
+        for (span, event, expr) in handlers {
+            let mut target = BTreeMap::new();
+            match &dom_id {
+                Some(dom) => {
+                    target.insert("dom_id".into(), s(dom.clone()));
+                }
+                None => {
+                    target.insert("tag".into(), s(tag.clone()));
+                }
+            }
+            self.event_handler(span, &event, SemanticsValue::Map(target), "jsx_prop", expr);
+            if let Some(expr) = expr {
+                deferred.push(expr);
+            }
+        }
+        for expr in deferred {
+            self.visit_expression(expr);
+        }
+        self.jsx_stack.push(OpenJsx {
+            component: Some(index),
+            text: String::new(),
+            expressions: Vec::new(),
+        });
+        for child in &it.children {
+            self.jsx_child(child);
+        }
+        self.jsx_close();
+        for e in attr_elements {
+            self.jsx_element(e);
+        }
+    }
+
+    /// Records one JSX child on the innermost open element and descends.
+    fn jsx_child<'a>(&mut self, child: &JSXChild<'a>) {
+        match child {
+            JSXChild::Text(t) => {
+                if let Some(top) = self.jsx_stack.last_mut() {
+                    top.text.push_str(t.value.as_str());
+                }
+            }
+            JSXChild::Element(e) => self.jsx_element(e),
+            JSXChild::Fragment(f) => {
+                self.jsx_stack.push(OpenJsx {
+                    component: None,
+                    text: String::new(),
+                    expressions: Vec::new(),
+                });
+                for child in &f.children {
+                    self.jsx_child(child);
+                }
+                self.jsx_stack.pop();
+            }
+            JSXChild::ExpressionContainer(c) => match c.expression.as_expression() {
+                None => {}
+                Some(expr) => {
+                    let text = self.slice(oxc_span::GetSpan::span(expr)).to_string();
+                    if let Some(top) = self.jsx_stack.last_mut() {
+                        top.expressions.push(text);
+                    }
+                    self.visit_expression(expr);
+                }
+            },
+            JSXChild::Spread(_) => {}
+        }
+    }
+
+    /// Fills the closed element's direct text and child expressions.
+    fn jsx_close(&mut self) {
+        let open = self
+            .jsx_stack
+            .pop()
+            .expect("jsx_close without an open element");
+        let Some(component) = open.component else {
+            return;
+        };
+        let text = open.text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let element = &mut self.em.elements[component];
+        if !text.is_empty() {
+            element.semantics.insert("text".into(), s(text));
+        }
+        if !open.expressions.is_empty() {
+            element.semantics.insert(
+                "expressions".into(),
+                list(open.expressions.iter().map(|x| s(x.clone()))),
+            );
         }
     }
 
@@ -647,6 +1099,38 @@ impl<'t, 'e> Walker<'t, 'e> {
         );
     }
 
+    /// Collects a bridge object's members as `(dotted name, value)` pairs.
+    /// Nested objects flatten (`fs.readFile`), so a renderer call
+    /// `window.<key>.<member>.<sub>()` joins to the same members map.
+    fn bridge_members<'b>(
+        &self,
+        obj: &'b ObjectExpression<'b>,
+        prefix: &str,
+        depth: usize,
+        out: &mut Vec<(String, &'b Expression<'b>)>,
+    ) {
+        for prop in &obj.properties {
+            if let ObjectPropertyKind::ObjectProperty(p) = prop {
+                let name = p
+                    .key
+                    .static_name()
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| format!("[computed@{}]", p.span.start));
+                let dotted = if prefix.is_empty() {
+                    name
+                } else {
+                    format!("{prefix}.{name}")
+                };
+                match (depth < 3, p.value.without_parentheses()) {
+                    (true, Expression::ObjectExpression(nested)) => {
+                        self.bridge_members(nested, &dotted, depth + 1, out);
+                    }
+                    (_, value) => out.push((dotted, value)),
+                }
+            }
+        }
+    }
+
     fn preload_bridge(&mut self, call: &CallExpression<'_>) {
         let mut sem = Semantics::new();
         let key = string_arg(&call.arguments, 0);
@@ -661,27 +1145,46 @@ impl<'t, 'e> Walker<'t, 'e> {
                 detail: "the exposed key is not a string literal".into(),
             },
         };
-        if let Some(Expression::ObjectExpression(obj)) = call
+        let arg = call
             .arguments
             .get(1)
             .and_then(|a| a.as_expression())
-            .map(|e| e.without_parentheses())
-        {
-            let mut members = BTreeMap::new();
-            for prop in &obj.properties {
-                if let ObjectPropertyKind::ObjectProperty(p) = prop {
-                    let name = p
-                        .key
-                        .static_name()
-                        .map(|n| n.to_string())
-                        .unwrap_or_else(|| format!("[computed@{}]", p.span.start));
-                    let scan = self.scan(&p.value);
-                    let mut member = BTreeMap::new();
-                    member.insert("ipc".into(), list(scan.ipc.iter().map(|c| s(c.clone()))));
-                    members.insert(name, SemanticsValue::Map(member));
-                }
+            .map(|e| e.without_parentheses());
+        let (members, exposed_via): (BTreeMap<String, BTreeSet<String>>, Option<&str>) = match arg {
+            // Inline object literal, or a module-scope `const` recorded when
+            // its declarator was visited (source order).
+            Some(Expression::ObjectExpression(obj)) => {
+                let mut flattened = Vec::new();
+                self.bridge_members(obj, "", 0, &mut flattened);
+                let members = flattened
+                    .into_iter()
+                    .map(|(name, value)| (name, self.scan(value).ipc))
+                    .collect();
+                (members, Some("literal"))
             }
-            sem.insert("members".into(), SemanticsValue::Map(members));
+            Some(Expression::Identifier(id)) => {
+                let members = self
+                    .const_members
+                    .get(id.name.as_str())
+                    .cloned()
+                    .unwrap_or_default();
+                (members, Some("binding"))
+            }
+            _ => (BTreeMap::new(), None),
+        };
+        if let Some(via) = exposed_via {
+            sem.insert("exposed_via".into(), s(via));
+        }
+        if !members.is_empty() {
+            let map = members
+                .into_iter()
+                .map(|(name, ipc)| {
+                    let mut member = BTreeMap::new();
+                    member.insert("ipc".into(), list(ipc.iter().map(|c| s(c.clone()))));
+                    (name, SemanticsValue::Map(member))
+                })
+                .collect();
+            sem.insert("members".into(), SemanticsValue::Map(map));
         }
         self.em.emit(
             ElementKind::PreloadBridge,
@@ -759,6 +1262,56 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
                     _ => {}
                 }
             }
+            // React hooks on a declarator: `const [count, setCount] = useState('0')`.
+            if let Expression::CallExpression(call) = init.without_parentheses() {
+                if let Some(hook) = self.react_hook(&call.callee) {
+                    self.handled_hooks.insert((call.span.start, call.span.end));
+                    match (&it.id, hook.as_str()) {
+                        (BindingPattern::ArrayPattern(arr), "useState") => {
+                            let named = |p: Option<&BindingPattern<'a>>| {
+                                p.and_then(|p| match p {
+                                    BindingPattern::BindingIdentifier(id) => {
+                                        Some(id.name.as_str().to_string())
+                                    }
+                                    _ => None,
+                                })
+                            };
+                            let state = named(arr.elements.first().and_then(|e| e.as_ref()));
+                            let setter = named(arr.elements.get(1).and_then(|e| e.as_ref()));
+                            if let Some(state) = state {
+                                self.react_state(call, &state, setter.as_deref());
+                            } else {
+                                self.react_hook_call(call, &hook, None);
+                            }
+                        }
+                        (BindingPattern::BindingIdentifier(id), "useState") => {
+                            self.react_state(call, id.name.as_str(), None);
+                        }
+                        (BindingPattern::BindingIdentifier(id), _) => {
+                            self.react_hook_call(call, &hook, Some(id.name.as_str()));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // A module-scope `const` object literal may later be exposed as
+            // a preload bridge by name (`exposeInMainWorld('x', api)`), so
+            // its members are scanned and kept now, in source order.
+            if self.depth == 0 {
+                if let (BindingPattern::BindingIdentifier(id), Expression::ObjectExpression(obj)) =
+                    (&it.id, init.without_parentheses())
+                {
+                    let mut flattened = Vec::new();
+                    self.bridge_members(obj, "", 0, &mut flattened);
+                    let mut members = BTreeMap::new();
+                    for (name, value) in flattened {
+                        let scan = self.scan(value);
+                        members.insert(name, scan.ipc);
+                    }
+                    self.const_members
+                        .insert(id.name.as_str().to_string(), members);
+                }
+            }
             if let BindingPattern::BindingIdentifier(id) = &it.id {
                 let local = id.name.as_str().to_string();
                 match init.without_parentheses() {
@@ -784,6 +1337,16 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
                         if self.chain(&new.callee).as_deref() == Some("electron.BrowserWindow") =>
                     {
                         self.windows.insert(local);
+                    }
+                    // A function value kept under a name, so JSX handlers can
+                    // be written as a bare identifier.
+                    Expression::ArrowFunctionExpression(arrow) => {
+                        let summary = self.scan_arrow(arrow);
+                        self.fns.insert(local, summary);
+                    }
+                    Expression::FunctionExpression(func) => {
+                        let summary = self.scan_function(func);
+                        self.fns.insert(local, summary);
                     }
                     _ => {}
                 }
@@ -836,7 +1399,10 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
                             }
                             _ => None,
                         });
-                        if let Some(path) = preload.and_then(|e| self.dirname_path(e)) {
+                        if let Some(path) = preload
+                            .and_then(|e| self.dirname_path(e))
+                            .and_then(|p| normalise(&p))
+                        {
                             sem.insert("preload_path".into(), s(path));
                         }
                     }
@@ -904,6 +1470,8 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
     fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
         if self.depth == 0 && it.r#type == FunctionType::FunctionDeclaration {
             if let Some(id) = &it.id {
+                let summary = self.scan_function(it);
+                self.fns.insert(id.name.as_str().to_string(), summary);
                 let mut sem = Semantics::new();
                 sem.insert("name".into(), s(id.name.as_str()));
                 sem.insert(
@@ -925,6 +1493,22 @@ impl<'a> Visit<'a> for Walker<'_, '_> {
         self.depth -= 1;
     }
 
+    fn visit_jsx_element(&mut self, it: &JSXElement<'a>) {
+        self.jsx_element(it);
+    }
+
+    fn visit_jsx_fragment(&mut self, it: &JSXFragment<'a>) {
+        self.jsx_stack.push(OpenJsx {
+            component: None,
+            text: String::new(),
+            expressions: Vec::new(),
+        });
+        for child in &it.children {
+            self.jsx_child(child);
+        }
+        self.jsx_stack.pop();
+    }
+
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
         self.depth += 1;
         walk::walk_arrow_function_expression(self, it);
@@ -937,6 +1521,10 @@ struct Scan<'w> {
     bindings: &'w BTreeMap<String, String>,
     windows: &'w BTreeSet<String>,
     lets: &'w BTreeMap<String, LetInfo>,
+    /// React state locals, local → state name.
+    hook_state: &'w BTreeMap<String, String>,
+    /// React setter locals, setter → state name.
+    hook_setters: &'w BTreeMap<String, String>,
     prevents_default: bool,
     window_calls: BTreeSet<String>,
     mutates: BTreeSet<String>,
@@ -963,6 +1551,11 @@ impl<'a> Visit<'a> for Scan<'_> {
                 }
             }
         }
+        if let Expression::Identifier(id) = it.callee.without_parentheses() {
+            if let Some(state) = self.hook_setters.get(id.name.as_str()) {
+                self.mutates.insert(state.clone());
+            }
+        }
         walk::walk_call_expression(self, it);
     }
 
@@ -976,13 +1569,24 @@ impl<'a> Visit<'a> for Scan<'_> {
                     return;
                 }
             }
+            if let Some(state) = self.hook_setters.get(id.name.as_str()) {
+                self.mutates.insert(state.clone());
+            }
         }
         walk::walk_assignment_expression(self, it);
     }
 
     fn visit_identifier_reference(&mut self, it: &IdentifierReference<'a>) {
-        if self.lets.contains_key(it.name.as_str()) {
-            self.reads.insert(it.name.as_str().to_string());
+        let name = it.name.as_str();
+        if self.hook_setters.contains_key(name) {
+            return;
+        }
+        if let Some(state) = self.hook_state.get(name) {
+            self.reads.insert(state.clone());
+            return;
+        }
+        if self.lets.contains_key(name) {
+            self.reads.insert(name.to_string());
         }
     }
 
