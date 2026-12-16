@@ -1,0 +1,43 @@
+# Admitted toolchain pins for Paella (PAELLA-001 §4). A toolchain is used
+# only when every file below matches. Review any change to this file as a
+# dependency change; never update it to make a failing admission pass.
+schema = "paella-pins/1"
+id = "openorbis-v0.5.4"
+release = "v0.5.4"
+archive = "toolchain-llvm-18.tar.gz"
+# Matches the digest GitHub publishes for the release asset.
+archive_sha256 = "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526"
+source = "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz"
+archive_root = "OpenOrbis/PS4Toolchain"
+license = "GPL-3.0-only (OpenOrbis toolchain, sample stubs); LGPL-3.0 (LibOrbisPkg PkgTool.Core)"
+clang_major = 18
+lld_major = 18
+target = "x86_64-pc-freebsd12-elf"
+
+[files]
+"bin/linux/create-fself" = "6232098c3eed1b801c97ae90f271315b898c11c5c630831abce7331b502f952c"
+"bin/linux/create-gp4" = "491d5adab450313ab573a48e5b191add3a12faf54b2602ae59fef1e5bb07073f"
+"bin/linux/PkgTool.Core" = "7a96c138aaa5d36a2c39817c9febd27aafb4d9c64086a75f3672eaff81da8e5f"
+"bin/linux/readoelf" = "9571e78a8a7c04fd142903eeb91f95ed179282d4182c8b9f77cc21bf561c13be"
+"link.x" = "e52b4bf39ecf6db66c861d130fe89a67aec6e34c5af394faf60331a1655769c1"
+"lib/crt1.o" = "4173c4401c0b5d0a72c2641f712982bb38a78e346515278a32fa99d4bbf9dd86"
+"lib/libc.a" = "dd3f25830490bc0aab6a87a1bce890a502e2ec874ac8c3169e37210c4e49aef7"
+"lib/libc++.a" = "9c0ddc37ccba2ab11b2a61a330af941c1bc0c806c8f6fade92db682049836e9a"
+"lib/libc++abi.a" = "1f4b9aae6bbb78f2a175ac82b9fc5089f134299414c7c96aa71ad721ae041d2f"
+"lib/libkernel.so" = "0b52fd74a9ec02eed0e03a691b087cc2910f0901d0bcdd643c5d666aaa76d9c3"
+"lib/libSDL2.a" = "629c87b4287d6865e5577c5e0086715ff38531b26a90a96237d1362469ebea45"
+"lib/libSceVideoOut.so" = "e91f61a370c784747c0a005c4d99a3db030acb72376b6987d699929fc396fe84"
+"lib/libScePad.so" = "7c486a20c8213011eea734173d94c71d3119047fad5e68c2144df3ae8fdd479e"
+"lib/libSceUserService.so" = "c46bc91258ccc3b19f4a0349dc63f62f73bc90e5ca398e27e954ca9776462af6"
+"lib/libSceAudioOut.so" = "256ccd178f44b443a6cb43f4fd27305fcc4f8468c6bb946dca78d96273c105c7"
+"lib/libSceSysmodule.so" = "c75cfe320c40296e0fc7ccff303a483bcb503e96ec3359ae9b1383903601604a"
+"lib/libSceFreeType.so" = "b891a75f74c719f2b8550fd9673357b43a97ab67b5a29d6ea6419cdf05fcf3df"
+"lib/libclang_rt.builtins-x86_64.a" = "fff0b4a5717e607bd9834e7349368a577d985022efb5868581786f89590d762f"
+"lib/libunwind.a" = "4d4162b86384613d88b63656d9ff2a65bcfdb1bba00a5d8ceaf0d4f7a53f3598"
+"include/orbis/libkernel.h" = "3c9de7af9d0ec7227540fc2defbc5c08e3bcd7693caa6ff8088a125f7b35a4cf"
+"include/SDL2/SDL.h" = "1d06f95f1423726720bba2e8a74f19eb63f37cf83bac8d88f7a74f8c1d4207cb"
+# Package modules. These carry the OPENORBIS-HOMEBREW marker: OpenOrbis
+# builds from the GPL-3.0 toolchain, not Sony SDK binaries.
+"samples/hello_world/sce_module/libc.prx" = "39ad53672bb0b14895f8465eb1619478ab935f5afe5dbf69c15f02cfc0a75ce6"
+"samples/hello_world/sce_module/libSceFios2.prx" = "3f8236c5996cf8e9917b8d27706d9743f6603d89de3b9859eacbb9f466b19c01"
+"samples/hello_world/sce_sys/about/right.sprx" = "e3416f9c6152276b494982baf7b65ebcd8052274ffc42f95a776318022842b64"

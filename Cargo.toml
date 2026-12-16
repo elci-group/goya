@@ -111,6 +111,7 @@ members = [
     "crates/goya-cortados",
     "crates/goya-injerto",
     "crates/goya-casa",
+    "crates/paella",
 ]
 
 [workspace.package]

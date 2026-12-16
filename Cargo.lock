@@ -3946,6 +3946,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "paella"
+version = "0.1.0"
+dependencies = [
+ "goya-lang",
+ "goya-scene-runtime",
+ "libc",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tiny-skia",
+ "toml",
+]
+
+[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5820,6 +5835,14 @@ version = "0.0.1"
 
 [[package]]
 name = "vvf-decoder"
+version = "0.0.1"
+dependencies = [
+ "vvf-core",
+ "vvf-execution",
+]
+
+[[package]]
+name = "vvf-execution"
 version = "0.0.1"
 dependencies = [
  "vvf-core",

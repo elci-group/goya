@@ -1,0 +1,17 @@
+// Paella minimal scene: the first Goya scene packaged for PS4 (PAELLA-001 P1B).
+// Static profile pollo-static/1: boxes, text and focusable buttons; the
+// buttons record an action trace and change nothing else.
+@ontology paella_minimal {
+  @cell root { id: "root"; fill: #181c28;
+    @cell banner { id: "banner"; position_p: (0.06, 0.08, 0); extent_p: (0.88, 0.22, 0); fill: #e8aa24; stroke: #c42820; stroke-width-p: 0.012;
+      @cell title { id: "banner.title"; position_p: (0.0, 0.08, 0); extent_p: (1.0, 0.56, 0); text: "Paella on PS4"; text-size-p: 0.62; text-anchor: middle; }
+      @cell subtitle { id: "banner.subtitle"; position_p: (0.0, 0.64, 0); extent_p: (1.0, 0.28, 0); text: "Move focus with the D-pad. Cross activates."; text-size-p: 0.62; text-anchor: middle; }
+    }
+    @cell row { id: "row"; position_p: (0.06, 0.40, 0); extent_p: (0.88, 0.24, 0);
+      @button rice { id: "row.rice"; position_p: (0.0, 0.0, 0); extent_p: (0.31, 1.0, 0); text: "Rice"; text-size-p: 0.24; fill: #f4e3b0; stroke: #c42820; stroke-width-p: 0.02; @iden { label: "Rice"; hint: "Records an activation in the action trace"; } }
+      @button saffron { id: "row.saffron"; position_p: (0.345, 0.0, 0); extent_p: (0.31, 1.0, 0); text: "Saffron"; text-size-p: 0.24; fill: #f4e3b0; stroke: #c42820; stroke-width-p: 0.02; @iden { label: "Saffron"; hint: "Records an activation in the action trace"; } }
+      @button peppers { id: "row.peppers"; position_p: (0.69, 0.0, 0); extent_p: (0.31, 1.0, 0); text: "Peppers"; text-size-p: 0.24; fill: #f4e3b0; stroke: #c42820; stroke-width-p: 0.02; @iden { label: "Peppers"; hint: "Records an activation in the action trace"; } }
+    }
+    @button serve { id: "serve"; position_p: (0.06, 0.72, 0); extent_p: (0.88, 0.16, 0); text: "Serve"; text-size-p: 0.40; fill: #e8aa24; stroke: #c42820; stroke-width-p: 0.03; @iden { label: "Serve"; hint: "Records an activation in the action trace"; } }
+  }
+}

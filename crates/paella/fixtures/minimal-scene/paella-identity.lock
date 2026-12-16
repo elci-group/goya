@@ -1,0 +1,7 @@
+# Written by paella on first publication. Identity changes need
+# `paella build --migrate-identity`; never edit this to dodge the check.
+schema = "paella-identity/1"
+content_id = "IV0000-PAEL00001_00-PAELLAMINSCENE01"
+title_id = "PAEL00001"
+first_build_id = "20261216T223840Z-8d5219c8"
+recorded_at = "2026-12-16T22:38:57.275Z"
