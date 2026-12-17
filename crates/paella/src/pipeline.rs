@@ -607,6 +607,20 @@ fn drive(run: &mut Run, req: &Request) -> Result<Published, Failure> {
         let worst = lowered.parity.iter().map(|p| p.max_channel_diff).max().unwrap_or(0);
         trace.note("parity", format!("{} focus states match the desktop reference composite (worst channel diff {worst})", lowered.parity.len()), Some(&parity_path));
         let b = &lowered.bundle;
+        if req.target == "ps4" {
+            let pad = crate::gamepad::lower_ps4(b, &lowered.visible_focus).map_err(|reason|
+                Failure::one(ExitClass::Frontend, Diagnostic::new(ExitClass::Frontend, StageId::S03, 10, "gamepad navigation cannot be lowered")
+                    .observed(reason).fix("Give every button visible focus and a directional path both from and back to the initial button. Check the button bounds.")))?;
+            let header = "goya_gamepad.h";
+            fs::write(src_dir.join("pollo/core").join(header), &pad.header)
+                .map_err(|e| native::io(StageId::S03, ExitClass::Asset, "writing controller adapter", e))?;
+            for (file, text) in [(header, pad.header), ("gamepad.json", pad.evidence)] {
+                let path = evidence.join(file);
+                fs::write(&path, &text).map_err(|e| native::io(StageId::S03, ExitClass::Asset, "writing gamepad evidence", e))?;
+                trace.note("gamepad", file, Some(&path));
+                run.report.inputs.push(Evidence { kind: "gamepad".into(), detail: file.into(), path: None, sha256: Some(sha256_bytes(text.as_bytes())) });
+            }
+        }
         trace.note("bundle", format!("POLLO-SCENE/1 {}x{}: {} ops, {} sprites, {} buttons", b.width, b.height, b.ops.len(), b.sprites.len(), b.buttons.len()), None);
         let gen = src_dir.join("pollo/build_info.cpp");
         fs::write(&gen, build_info(&lowered.bytes, &m.app.name, &req.profile)).map_err(|e| native::io(StageId::S03, ExitClass::Asset, "writing build_info.cpp", e))?;

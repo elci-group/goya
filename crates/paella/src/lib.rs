@@ -10,6 +10,7 @@ pub mod bundle;
 pub mod exec;
 pub mod formats;
 pub mod frontend;
+pub mod gamepad;
 pub mod lower;
 pub mod manifest;
 pub mod native;

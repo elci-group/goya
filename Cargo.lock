@@ -2562,8 +2562,17 @@ version = "0.1.8"
 name = "goya-studio"
 version = "0.1.8"
 dependencies = [
+ "base64 0.22.1",
+ "goya-arachnid",
+ "goya-avr",
+ "goya-avr-rugid",
+ "goya-executable",
+ "goya-gvi",
  "goya-lang",
+ "goya-scene-graphics",
  "goya-sdk",
+ "rugid",
+ "serde_json",
 ]
 
 [[package]]

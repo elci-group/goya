@@ -7,9 +7,9 @@ name: paella
 on:
   push:
     branches: [main]
-    paths: ["crates/paella/**", "crates/goya-lang/**", "crates/goya-scene-runtime/**", ".github/workflows/paella.yml"]
+    paths: ["crates/paella/**", "crates/goya-caprichios/**", "crates/goya-lang/**", "crates/goya-scene-runtime/**", ".github/workflows/paella.yml"]
   pull_request:
-    paths: ["crates/paella/**", "crates/goya-lang/**", "crates/goya-scene-runtime/**", ".github/workflows/paella.yml"]
+    paths: ["crates/paella/**", "crates/goya-caprichios/**", "crates/goya-lang/**", "crates/goya-scene-runtime/**", ".github/workflows/paella.yml"]
 
 env:
   SOURCE_DATE_EPOCH: "1797465600"
@@ -22,6 +22,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.95.0
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core g++ libxkbcommon-dev
+      - name: Portable gamepad contract
+        run: cargo test -p goya-caprichios --lib gamepad_caprichio
       - name: Unit, Pollo host (ASan/UBSan), schemas and no-toolchain negatives
         run: cargo test -p paella --lib --tests
 

@@ -36,6 +36,51 @@ impl RugidShapeSource {
         }
     }
 
+    /// Import the static single-shape RDF subset supported by this bridge.
+    /// Parse with RUGID itself, and refuse extra geometry, animation or material
+    /// attributes rather than silently substituting a default specimen.
+    pub fn from_rdf(text: &str) -> Result<Self, String> {
+        use rugid::rdf::{ElementClass, RdfNode};
+        if text.len() > 128 * 1024 { return Err("RDF asset exceeds 128 KiB".into()); }
+        let doc = rugid::rdf::parse_document(text).map_err(|e|e.to_string())?;
+        fn visit<'a>(n: &'a RdfNode, out: &mut Vec<&'a RdfNode>) -> Result<(),String> {
+            match n.element {
+                ElementClass::Window | ElementClass::Pane | ElementClass::Shape3D => {},
+                _ => return Err(format!("unsupported RDF node {:?}", n.element))
+            }
+            out.push(n);
+            for c in &n.children {visit(c,out)?;}
+            Ok(())
+        }
+        let mut nodes=Vec::new();
+        for n in &doc.roots {visit(n,&mut nodes)?;}
+        let shapes:Vec<_>=nodes.iter().filter(|n|n.element==ElementClass::Shape3D).collect();
+        if shapes.len()!=1 {return Err("AVR RDF bridge requires exactly one static shape3d".into());}
+        let n=shapes[0];
+        for key in n.attributes.keys() {
+            if !["id","parent","type","origin","extent","size","opacity"].contains(&key.as_str()) {
+                return Err(format!("unsupported RDF shape attribute {key}"));
+            }
+        }
+        let shape=match n.get_str("type") {
+            Some("octahedron")=>ShapeType::Octahedron,
+            Some("cube")=>ShapeType::Cube,
+            _=>return Err("unsupported RDF shape type".into())
+        };
+        if n.get_float("opacity").unwrap_or(1.0)!=1.0 || n.get_point("extent").unwrap_or((1.,1.))!=(1.,1.) {
+            return Err("AVR RDF bridge requires opaque full-extent geometry".into());
+        }
+        let size=n.get_float("size").ok_or("RDF shape size missing")?;
+        if !size.is_finite() || !(0.0..=1.0).contains(&size) || size==0.0 {return Err("invalid RDF shape size".into());}
+        let origin=n.get_point("origin").unwrap_or((0.5,0.5));
+        if !origin.0.is_finite() || !origin.1.is_finite() {return Err("invalid RDF origin".into());}
+        // The bridge uses an 800x600 logical viewport. Size is proportional
+        // to its shorter side, matching the RDF host's parent-relative scale.
+        let mut source=Self::new(shape,size*600.0);
+        source.center=(origin.0*800.0,origin.1*600.0);
+        Ok(source)
+    }
+
     /// Digest of the static model definition (§7.3 source asset digest).
     /// Lights participate; the scene's faces do not (Rugid derives faces
     /// from the shape at render time).

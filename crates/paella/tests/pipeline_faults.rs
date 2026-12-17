@@ -517,9 +517,17 @@ fn parallel_builds_get_separate_ids_and_both_publish_cleanly() {
     ids.sort();
     ids.dedup();
     assert_eq!(ids.len(), 3);
+    let mut first_plan = None;
     for r in &reports {
         assert_eq!(r.outcome, Outcome::OutputReady, "{}", r.to_text());
         let dir = PathBuf::from(r.report_dir.as_ref().unwrap());
+        let plan = std::fs::read(dir.join("evidence/gamepad.json")).unwrap();
+        let header = std::fs::read(dir.join("evidence/goya_gamepad.h")).unwrap();
+        let info: serde_json::Value = serde_json::from_slice(&plan).unwrap();
+        assert_eq!(info["initial"], "rice");
+        assert_eq!(info["targets"].as_array().unwrap().len(), 4);
+        assert_eq!(info["adapter_sha256"], paella::util::sha256_bytes(&header));
+        assert_eq!(first_plan.get_or_insert_with(|| plan.clone()), &plan);
         let sums = std::fs::read_to_string(dir.join("checksums.sha256")).unwrap();
         for line in sums.lines() {
             let (hash, name) = line.split_once("  ").unwrap();

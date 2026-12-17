@@ -44,6 +44,8 @@ pub mod compute_runtime;
 pub mod contract_validation;
 pub mod csv_caprichio;
 pub mod data_caprichio;
+pub mod ds4_caprichio;
+pub mod gamepad_caprichio;
 pub mod data_runtime;
 pub mod deadline_caprichio;
 pub mod direct_tuning_caprichio;

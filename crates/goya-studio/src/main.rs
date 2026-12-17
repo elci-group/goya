@@ -9,6 +9,8 @@ use std::process::{Command, ExitCode};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+mod live;
+
 const TEMPLATE: &str = "@ontology my_app {\n    @cell root {\n        position: (0, 0, 0)\n        extent: (800, 600, 0)\n        fill: #20202a\n\n        @button hello {\n            position: (40, 40, 0)\n            extent: (160, 48, 0)\n            text: \"Hello, Goya\"\n            fill: #3267c8\n        }\n    }\n}\n";
 
 fn usage() {
@@ -950,6 +952,9 @@ fn preview(path: &Path, live: bool, scene_binary: Option<&str>) -> Result<(), St
     // Validate before preview launch so malformed edits never replace the
     // user's last known-good running scene.
     check(path)?;
+    if live && scene_binary.is_none() {
+        return self::live::serve(path, 8766);
+    }
     if live {
         let binary = scene_binary.unwrap_or("goya-scene");
         let status = Command::new(binary)
@@ -989,6 +994,11 @@ fn run(args: &[String]) -> Result<(), String> {
                 .get(1)
                 .ok_or_else(|| "check needs a path".to_string())?;
             check(Path::new(path))?;
+        }
+        "admit" => {
+            let path = args.get(1).ok_or("admit needs a path")?;
+            let source = read_scene_source(Path::new(path))?;
+            println!("{}", live::admission(&source)?);
         }
         "inspect" => {
             let path = args

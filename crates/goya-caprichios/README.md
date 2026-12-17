@@ -439,3 +439,10 @@ factory for viewer-approved SSAP pairing. It does not grant private Luna
 access. Arachnid can lower it from `control-endpoint` in a television
 `@apps` declaration. See [the contract and integration notes](../../docs/arachnid/webos-service-caprichio.md)
 for permissions, credential scope, lifecycle guarantees and device limits.
+
+## Portable menu input and DualShock 4
+
+`gamepad_caprichio::lower_checked` validates a bounded, single-player menu
+against a target profile. `ds4_caprichio::PROFILE` supplies the first layout.
+Paella applies the recipe on PS4 scene builds and emits a shared input
+adapter. See the [contract and porting checklist](../paella/docs/GAMEPAD.md).

@@ -13,14 +13,11 @@
 #include <vector>
 
 #include "pollo.hpp"
+#include "goya_gamepad.h"
 
 namespace {
 
 const char* kBundlePath = "/app0/assets/misc/pollo-scene.pscn";
-
-// Button indices reported by the OpenOrbis SDL2 joystick driver (as in the
-// toolchain's SDL2 sample).
-enum PadButton { kCross = 0, kCircle = 1, kUp = 13, kDown = 14, kLeft = 15, kRight = 16 };
 
 std::vector<uint8_t> read_file(const char* path, std::string& error) {
     std::vector<uint8_t> out;
@@ -93,55 +90,21 @@ int main() {
     std::vector<uint8_t> frame(size_t(b.width) * b.height * 4);
     pollo::compose(b, rt.focus(), frame.data());
     present(window, frame, b.width, b.height);
-    SDL_Joystick* pad = SDL_NumJoysticks() > 0 ? SDL_JoystickOpen(0) : nullptr;
-    std::printf("POLLO pad %s\n", pad ? "open" : "absent (waiting for hot plug)");
-    int stick_x = 0, stick_y = 0;
+    GoyaPad pad{};
+    goya_connect(&pad);
     for (;;) {
         SDL_Event ev;
         if (!SDL_WaitEventTimeout(&ev, 250)) continue;
-        bool redraw = false;
-        auto send = [&](pollo::Input in) {
-            pollo::Event e;
-            e.input = in;
-            e.device = "dualshock4";
-            redraw |= rt.handle(e);
+        const auto action = goya_input(&pad, &ev);
+        if (action == GOYA_IDLE) continue;
+        constexpr pollo::Input actions[] = {
+            pollo::Input::Up, pollo::Input::Down, pollo::Input::Left,
+            pollo::Input::Right, pollo::Input::Activate, pollo::Input::Cancel
         };
-        switch (ev.type) {
-        case SDL_JOYDEVICEADDED:
-            if (!pad) pad = SDL_JoystickOpen(ev.jdevice.which);
-            std::printf("POLLO pad connected\n");
-            break;
-        case SDL_JOYDEVICEREMOVED:
-            if (pad && SDL_JoystickInstanceID(pad) == ev.jdevice.which) { SDL_JoystickClose(pad); pad = nullptr; }
-            std::printf("POLLO pad disconnected\n");
-            break;
-        case SDL_JOYBUTTONDOWN:
-            switch (ev.jbutton.button) {
-            case kCross: send(pollo::Input::Activate); break;
-            case kCircle: send(pollo::Input::Cancel); break;
-            case kUp: send(pollo::Input::Up); break;
-            case kDown: send(pollo::Input::Down); break;
-            case kLeft: send(pollo::Input::Left); break;
-            case kRight: send(pollo::Input::Right); break;
-            default: break;
-            }
-            break;
-        case SDL_JOYHATMOTION:
-            if (ev.jhat.value & SDL_HAT_UP) send(pollo::Input::Up);
-            else if (ev.jhat.value & SDL_HAT_DOWN) send(pollo::Input::Down);
-            else if (ev.jhat.value & SDL_HAT_LEFT) send(pollo::Input::Left);
-            else if (ev.jhat.value & SDL_HAT_RIGHT) send(pollo::Input::Right);
-            break;
-        case SDL_JOYAXISMOTION: {
-            // Edge-triggered: one step per deflection past the threshold.
-            const int v = ev.jaxis.value > 16000 ? 1 : ev.jaxis.value < -16000 ? -1 : 0;
-            if (ev.jaxis.axis == 0 && v != stick_x) { stick_x = v; if (v) send(v > 0 ? pollo::Input::Right : pollo::Input::Left); }
-            if (ev.jaxis.axis == 1 && v != stick_y) { stick_y = v; if (v) send(v > 0 ? pollo::Input::Down : pollo::Input::Up); }
-            break;
-        }
-        default:
-            break;
-        }
+        pollo::Event event;
+        event.input = actions[action];
+        event.device = goya_device;
+        const bool redraw = rt.handle(event);
         flush(rt);
         if (redraw) {
             pollo::compose(b, rt.focus(), frame.data());

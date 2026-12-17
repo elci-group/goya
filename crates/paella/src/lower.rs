@@ -32,6 +32,7 @@ pub struct Lowered {
     pub bundle: Bundle,
     pub bytes: Vec<u8>,
     pub parity: Vec<Parity>,
+    pub visible_focus: Vec<bool>,
     /// Reference composite at initial focus, as PNG.
     pub reference_png: Vec<u8>,
     /// Bundle playback at initial focus, as PNG.
@@ -269,6 +270,8 @@ pub fn lower(admitted: &crate::frontend::Admitted, font: &[u8]) -> Result<Lowere
     // Parity: playback vs the runtime's reference composite, for no focus
     // and for every button's focus.
     let mut parity = Vec::new();
+    let mut visible_focus = Vec::with_capacity(buttons.len());
+    let mut unfocused = Vec::new();
     let mut reference_png = Vec::new();
     let mut playback_png = Vec::new();
     let states: Vec<Option<usize>> = std::iter::once(None)
@@ -284,6 +287,11 @@ pub fn lower(admitted: &crate::frontend::Admitted, font: &[u8]) -> Result<Lowere
         };
         let reference = scene.compose(&full);
         let ours = bundle.compose(st);
+        if st.is_some() {
+            visible_focus.push(ours != unfocused);
+        } else {
+            unfocused.clone_from(&ours);
+        }
         let (max, over) = compare(reference.data(), &ours);
         let fraction = over as f64 / f64::from(WIDTH * HEIGHT);
         let pass = max <= PARITY_MAX_CHANNEL_DIFF && fraction <= PARITY_MAX_DIFF_FRACTION;
@@ -303,6 +311,7 @@ pub fn lower(admitted: &crate::frontend::Admitted, font: &[u8]) -> Result<Lowere
         bundle,
         bytes,
         parity,
+        visible_focus,
         reference_png,
         playback_png,
     })
