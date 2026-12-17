@@ -36,7 +36,7 @@ The directive says its module list, CLI, performance budgets, and Linux-first or
 
 Frampton is a separate server language. It is not a Goya backend and not a resolver target.
 
-Pollo, recorded later with Paella, is a separate PS4 resolver. It interprets a `POLLO-SCENE/1` bundle and is outside `GY-RESOLVER/0.1`. See `docs/resolver/P7-hosts.md`.
+Pollo was recorded on 17 December 2026, after this audit. It is the Paella-derived PS4 resolver in `crates/paella/pollo`. It interprets a `POLLO-SCENE/1` bundle and is outside `GY-RESOLVER/0.1`. The November table above is unchanged. See `docs/resolver/P7-hosts.md`.
 
 ## Headless slice
 

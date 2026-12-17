@@ -2,7 +2,7 @@
 
 Sash is Goya's Windows compiler. It admits bounded Goya scenes and produces a native `App.exe` for one of three Windows architectures.
 
-Aragon remains the Android compiler. Neptune remains the iOS compiler. Paella remains the PS4 compiler: it packs an admitted scene and Pollo, the Paella-derived PS4 resolver, into a homebrew `.pkg`, and console qualification stays `NOT_RUN`. Sylyca is the former name of this Windows backend, not a second toolchain.
+Aragon remains the Android compiler. Neptune remains the iOS compiler. Paella remains the PS4 compiler. Sylyca is the former name of this Windows backend, not a second toolchain.
 
 ## What links today
 

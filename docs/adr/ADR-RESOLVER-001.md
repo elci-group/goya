@@ -101,7 +101,7 @@ A resolver failure that names an authored declaration uses that declaration's UT
 
 ## Amendment 13 — `webos` is served by Viuda
 
-`webos` becomes a served target, and its host is Viuda (`crates/goya-viuda`, contract `GY-VIUDA/0.1`). This amendment does not add a variant to `goya-resolver-host::Target`: Viuda links `goya-resolver` directly and runs a real surface, whereas the closed-surface hosts of Amendment 3 do not.
+`webos` becomes a served target, and its host is Viuda (`crates/goya-viuda`, contract `GY-VIUDA/0.1`). This amendment does not add a variant to `goya-resolver::Target`: Viuda links `goya-resolver` directly and runs a real surface, whereas the closed-surface hosts of Amendment 3 do not.
 
 * Semantics stay in this crate. Viuda loads the source with `Resolver::load`, starts one `Instance`, and runs every action with `Instance::activate("button.<name>.activate")`. It shows what `Instance::state` publishes. It does not execute D1 itself, and it does not admit the source for semantics a second time.
 * Presentation is `goya-scene-runtime` in published mode (`Scene::show_published`). It admits the same source again only to build its own cell tree and to compile `@graphic`s with `goya_scene_graphics::compile`. That admission makes no semantic decision. A source this crate admits but presentation refuses is `GY-VIUDA-PRESENT`.
@@ -113,4 +113,4 @@ The contract string stays `GY-RESOLVER/0.1`. The note is `docs/viuda/VIUDA-1.md`
 
 ## Amendment 14 — Pollo is the Paella-derived PS4 resolver
 
-Pollo 0.1.0 resolves a scene on PlayStation 4. Paella admits the source and packages Pollo with a `POLLO-SCENE/1` bundle. Pollo interprets that bundle under `pollo-static/1`: focus, Cross, Circle, and a trace. Activation changes no state. This amendment does not add `ps4` to `goya-resolver-host::Target`. `goya-resolve --target ps4` exits 2. Console qualification stays `NOT_RUN`. The contract string stays `GY-RESOLVER/0.1`. The note is `docs/resolver/P7-hosts.md` and `crates/paella/README.md`.
+Pollo 0.1.0 interprets a `POLLO-SCENE/1` bundle on PlayStation 4. Paella admits the `.gscene` and packages Pollo with that bundle. Profile `pollo-static/1` draws boxes and text, moves focus from the pad, and records Cross and Circle on a trace. It does not run D1, and it does not call `goya-resolver`. This amendment does not add `ps4` to `goya-resolver::Target`. `goya-resolve --target ps4` exits 2. Console qualification stays `NOT_RUN`. `GY-RESOLVER/0.1` is unchanged. The note is `docs/resolver/P7-hosts.md` and `crates/paella/README.md`.

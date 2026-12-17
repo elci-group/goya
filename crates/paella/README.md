@@ -89,20 +89,20 @@ identity change needs `--migrate-identity`.
 
 Pollo 0.1.0 is the Paella-derived PS4 resolver. The package carries Pollo
 (C++17, SDL2 from OpenOrbis) and the scene as a POLLO-SCENE/1 bundle
-(`docs/FORMATS.md`). Pollo interprets that bundle. It is not ahead-of-time
-compiled application code, and it is not a `GY-RESOLVER/0.1` target. Every
-report says so. Console qualification is `NOT_RUN`.
+(`docs/FORMATS.md`). Pollo interprets that bundle. The scene is not compiled
+ahead of time into application code. Pollo does not call `goya-resolver` and
+does not run D1. The build report names this runtime and sets
+`hardware_qualification` to `NOT_RUN`.
 
 **Profile `pollo-static/1`:**
-- What renders: `@cell` and `@button` boxes, fill, stroke, text, and absolute or proportional geometry.
-- Input: D-pad, stick, Cross, Circle and pointer press/release/cancel feed one action model.
-- Buttons record an action trace (`POLLO-TRACE` lines on stdout) and change nothing else.
+- What renders: `@cell` and `@button` boxes, fill, stroke, text, and absolute or proportional geometry, at 1920×1080.
+- Shared action model: D-pad, left stick, Cross, Circle, and pointer press, release, and cancel.
+- PS4 SDL port: D-pad or hat, left stick, Cross, and Circle. Touchpad and keyboard or mouse stay in the core and are not connected in this port.
+- Cross and Circle append a `POLLO-TRACE` line. The picture stays as drawn, because this profile stores no state.
 - Everything else is refused at S02 with its source span and capability name.
 
 Before packaging, S03 composes every focus state with Pollo's compositor
 and compares it against the desktop reference (`goya-scene-runtime`).
-
-PS4 scene builds apply the [gamepad Caprichio](docs/GAMEPAD.md) at S03. See the generated gamepad.json and goya_gamepad.h in the evidence directory.
 
 ## Tests
 
