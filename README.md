@@ -1,12 +1,33 @@
-# Goya — Native Desktop Application Platform
+# Goya
 
-Implementation of directive GY-ENT-001 (Rev 1.0, 2026-11-04). Rust + Tov;
-initial target Linux/Wayland. Wave 1 (native foundation) is complete and
-evidenced; see `evidence/GY-WAVE1-001.json` and `docs/contracts.md`.
+Goya is an experimental native application platform. Its declarative `.gscene`
+files describe interfaces, layout and supported interactions. The Rust runtime
+turns input into state changes and a render list, while a platform host owns
+window creation, input and presentation.
 
-The primary development objective is one Goya source compiled to a native
-Linux application and a native Windows application. The [parity programme](docs/parity/programme.md)
-describes the remaining gates; `goya-parity` runs its executable checks.
+**Start on Linux/Wayland.** The shared core and a live Wayland host are implemented.
+The goal is to build a native Linux and Windows application from the same source,
+but Sash's Windows binaries are not yet qualified by an on-device launch. Other
+platform targets have their own support limits. See the
+[parity programme](docs/parity/programme.md) before relying on a target.
+
+### Check a scene
+
+Use Rust and install the Wayland targets' development dependencies
+(`libxkbcommon-dev` on Debian or Ubuntu). For Cargo workspace resolution, keep
+a [RUGID](https://github.com/elci-group/RUGID) checkout at `../RUGID`; an optional
+graphics adapter uses that relative path.
+
+```sh
+cargo run -p goya-studio -- check apps/pairs.gscene
+```
+
+This checks the scene through Studio; it is not a live platform test. For the
+editor and preview, start with [SDK and Studio](docs/sdk-studio.md).
+
+The initial native foundation implements GY-ENT-001 (Rev 1.0). See the
+[Wave 1 evidence](evidence/GY-WAVE1-001.json) and
+[shared contracts](docs/contracts.md) for its scope.
 
 ## Start here
 
@@ -65,7 +86,7 @@ doctests. Run `cargo test --workspace --doc` separately when rustdoc is
 available. Live platform and external-service checks have additional
 prerequisites and are described in their respective documents.
 
-## Status
+## Implementation history
 
 - **Implemented milestones:** GY-001 through GY-005; GY-CHR-001; GY-WAYLAND-001; GY-FUSION-001; GY-DDH-001; GY-TYP-002; GY-LANG-001; efficiency hierarchy; calculator exemplar; Wave 2 spatial audio, bridge, anticipation, determinism, payment, artifact and watermark work. Evidence files are under `evidence/`.
 - **Platform follow-through implemented:** keyboard input (evdev US subset), window resize, `pw-cat` audio output, and transactional `.gscene` hot-swap. See `evidence/GY-WAVE2-INPUT-AUDIO-HOTSWAP.json`.
@@ -74,6 +95,7 @@ prerequisites and are described in their respective documents.
 - **Wave 4 implementation:** GTK/AT-SPI live snapshot updates, SDK, initial Studio CLI plus loopback browser preview, reproducible local packaging and offline installer, and a deterministic watermark benchmark over synthetic or caller-selected local images with optional ffmpeg codec round trips are present. Orca navigation/WCAG conformance, a full visual IDE, and published distribution remain open. Each report describes only its listed corpus, normalization, transforms, and local ffmpeg build; it does not establish general robustness.
 - **goya-zcode (waves 1–10):** Ten swarm waves grew the ZCode session monitor from a read-only transcript mirror into a send-capable session client: pilot monitor (1); editable composer with KeySpecial input (2); `session/send` behind `--allow-send` plus scrollable history (3); palette theming, Ctrl+C/V clipboard ring, and markdown blocks (4); IME text input and tool-call rows (5); multi-session switching (6); per-session transcript retention and a11y input vocabulary (7); live a11y snapshot (`--a11y-dump`) and Wayland data-device clipboard (8); per-node text colors and a system-clipboard-backed ring (9); tool-row progress stats, protocol robustness tests, and docs consolidation (10). Today the monitor streams a markdown/tool-row transcript, offers an IME-capable composer, system clipboard, per-session history, theming, an a11y snapshot, and multi-session switching. Deferred by design: proportional text, richer tool-call blocks (needs a UI-model decision), the GTK AT-SPI bridge, and operator verification of real screen-reader/clipboard interop. Evidence under `evidence/GY-ZCODE-001.json`…`GY-ZCODE-010.json`.
 - Completion is not claimed for the full roadmap. See [docs/contracts.md](docs/contracts.md#deferred-work-dag-explicit-wave-assignments) and each wave's implementation notes for remaining evidence and release gates.
+
 ## Native frontend development (experimental)
 
 The native successor is `goya-zcode-native` (`zcode-native`), documented in
@@ -133,3 +155,7 @@ Several root-level phase and implementation reports are historical snapshots.
 Check their dates and compare their claims with current source and test results
 before using them as current status. The subsystem programme documents above
 record their own qualification limits and unmet gates.
+
+## Licence
+
+The workspace declares [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE).
