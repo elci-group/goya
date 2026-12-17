@@ -4,7 +4,7 @@ Status: accepted for experimental contract `GY-RESOLVER/0.1`. This note freezes 
 
 ## Served set
 
-The scene language accepts nine `@platform` tokens. Six of them have an in-tree compiler. Those six are the resolver targets.
+The scene language accepts nine `@platform` tokens. `goya-resolver::Target` serves six of them, and `goya-resolver-host` builds one closed-surface host for each. Those six are the hosts in the table. Pollo, below, is the PlayStation 4 resolver and is outside that enum. This tree has no `crates/paella`.
 
 | Target id | Host type | Compiler product | Crate the host does not link | Surface, closed |
 | --- | --- | --- | --- | --- |
@@ -20,13 +20,13 @@ Not served, and `Target::parse` rejects them:
 - `macos` — persistence adapter and a clipboard sample. No scene compiler.
 - `webos`, `tvos` — scene tokens. No compiler.
 - Quitasol — proposed Fire TV work. Not a host.
-- `ps4` — not a `GY-RESOLVER/0.1` target id. The PS4 resolver is Pollo, below.
+- `ps4` — not an `@platform` token. `Target::parse` rejects it. Pollo, below, is the PS4 resolver.
 
 ## Pollo — Paella-derived PS4 resolver
 
-Pollo 0.1.0 is the resolver Paella derives for PlayStation 4. Its source is on the `paella/p1` checkout at `/home/sal/goya-paella/crates/paella/pollo`. This tree has no `crates/paella`. Pollo is not a variant of `goya-resolver-host`, and `goya-resolve --target ps4` exits 2.
+Pollo 0.1.0 is the PlayStation 4 resolver derived from Paella. Its source is C++ inside the Paella package on the [`paella/p1` branch](https://github.com/elci-group/goya/tree/paella/p1/crates/paella/pollo). This tree has no `crates/paella`. It does not call `goya-resolver`, and it does not run D1. `goya-resolve --target ps4` prints `unknown platform ps4` and exits 2.
 
-Paella admits the scene through GSSH/4, or GSSH/4-live when GSSH/4 returns `GY-E1012`, then narrows it to `pollo-static/1`. Pollo interprets the resulting `POLLO-SCENE/1` bundle: `@cell` and `@button` boxes, fill, stroke, text, D-pad and left-stick focus, Cross activation, and Circle cancel. Activation writes a `POLLO-TRACE` line and changes no state. The PS4 port presents with OpenOrbis SDL2. Host tests compare those frames with the desktop scene runtime. `hardware_qualification` stays `NOT_RUN`. The `goya-resolver` contract string stays `GY-RESOLVER/0.1`.
+Paella admits the scene with GSSH/4, or with GSSH/4-live when GSSH/4 returns `GY-E1012`, then keeps `pollo-static/1`. Pollo interprets the `POLLO-SCENE/1` bundle: `@cell` and `@button` boxes, fill, stroke, and text, at 1920×1080. The shared action model accepts the D-pad, the left stick, Cross, Circle, and pointer press, release, and cancel. The PS4 SDL port wires the pad only: D-pad or hat, left stick, Cross, and Circle. Touchpad and keyboard or mouse remain in the core and are not connected in that port. Cross and Circle append a `POLLO-TRACE` line. The picture stays as drawn, because this profile stores no state. Before packaging, S03 compares Pollo's frames with `goya-scene-runtime`. `hardware_qualification` stays `NOT_RUN`. `GY-RESOLVER/0.1` is unchanged.
 
 ## Behaviour
 
