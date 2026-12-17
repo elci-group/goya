@@ -1069,6 +1069,8 @@ version = "0.1.8"
 dependencies = [
  "emperor-runtime",
  "goya-escene",
+ "goya-ggm",
+ "goya-gvi",
  "goya-lang",
  "nebula",
  "sash",
@@ -1885,6 +1887,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "goya-ggm"
+version = "0.1.8"
+dependencies = [
+ "goya-escene",
+ "goya-graphics-ir",
+ "goya-gva",
+ "goya-gvi",
+ "goya-lang",
+ "goya-resolver",
+ "sha2",
+]
+
+[[package]]
 name = "goya-graphics-container"
 version = "0.0.1"
 dependencies = [
@@ -1938,6 +1953,7 @@ dependencies = [
  "goya-audio-linux",
  "goya-bridge",
  "goya-bridge-physics",
+ "goya-caprichios",
  "goya-change",
  "goya-chroma",
  "goya-csr",
@@ -5182,6 +5198,14 @@ version = "0.0.1"
 
 [[package]]
 name = "vvf-decoder"
+version = "0.0.1"
+dependencies = [
+ "vvf-core",
+ "vvf-execution",
+]
+
+[[package]]
+name = "vvf-execution"
 version = "0.0.1"
 dependencies = [
  "vvf-core",

@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/goya-ggm",
     "crates/goya-injerto",
     "crates/goya-cortados",
     "crates/goya-manuscrito",

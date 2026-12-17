@@ -98,3 +98,7 @@ A resolver failure that names an authored declaration uses that declaration's UT
 ## Amendment 12 — the CLI suspends and resumes
 
 `--suspend` and `--resume` are ordered operations on the running instance. They do not need `--target`. `--suspend` prints `suspend suspended`. `--resume` prints `resume running`. Neither publishes a revision nor lays the scene out. Dispatch, point, enter, scroll, and edit while suspended stay `GY-RESOLVER-PHASE`. A second suspend, or a resume while running, is the same code. `present` still returns the closed frame. The summary `phase:` line is the phase after those operations and before terminate. With `--trace`, the lines are `trace suspend layout {g}` and `trace resume layout {g}`. They are not durations. `--validate-only` does not suspend or resume. Nothing is written to disk. `--benchmark` still exits 2. The contract string stays `GY-RESOLVER/0.1`.
+
+## Note — Pollo, the Paella-derived PS4 resolver
+
+Pollo 0.1.0 resolves a scene on PlayStation 4. Paella admits the source and packages Pollo with a `POLLO-SCENE/1` bundle. Pollo interprets that bundle under `pollo-static/1`: focus, Cross, Circle, and a trace. Activation changes no state. This note does not add `ps4` to `goya-resolver-host::Target`. `goya-resolve --target ps4` exits 2. Console qualification stays `NOT_RUN`. The `GY-RESOLVER/0.1` contract string is unchanged. On the `paella/p1` checkout this is Amendment 14 of the same decision. The source is `/home/sal/goya-paella/crates/paella/pollo`. The note is `docs/resolver/P7-hosts.md`.
