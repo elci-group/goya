@@ -110,3 +110,7 @@ A resolver failure that names an authored declaration uses that declaration's UT
 * Viuda is the first host that runs outside this repository's machines, on a 32-bit ARM webOS TV in Developer Mode. The resolver needed no change there except the `host` lifetime arm in the CLI on the Arachnid line.
 
 The contract string stays `GY-RESOLVER/0.1`. The note is `docs/viuda/VIUDA-1.md`.
+
+## Amendment 14 — Pollo is the Paella-derived PS4 resolver
+
+Pollo 0.1.0 resolves a scene on PlayStation 4. Paella admits the source and packages Pollo with a `POLLO-SCENE/1` bundle. Pollo interprets that bundle under `pollo-static/1`: focus, Cross, Circle, and a trace. Activation changes no state. This amendment does not add `ps4` to `goya-resolver-host::Target`. `goya-resolve --target ps4` exits 2. Console qualification stays `NOT_RUN`. The contract string stays `GY-RESOLVER/0.1`. The note is `docs/resolver/P7-hosts.md` and `crates/paella/README.md`.

@@ -36,6 +36,8 @@ The directive says its module list, CLI, performance budgets, and Linux-first or
 
 Frampton is a separate server language. It is not a Goya backend and not a resolver target.
 
+Pollo, recorded later with Paella, is a separate PS4 resolver. It interprets a `POLLO-SCENE/1` bundle and is outside `GY-RESOLVER/0.1`. See `docs/resolver/P7-hosts.md`.
+
 ## Headless slice
 
 `goya-resolver` is a workspace member. Its library depends on `goya-lang` and `goya-executable`. `goya-sdk` is a dev-dependency so a test can compare owners. The architecture-review model lists the crate as experimental, layer `execute`, contract `GY-RESOLVER/0.1`, with edges to `goya-lang` and `goya-executable`. `goya-resolver-host` depends on `goya-resolver` only. The curated crate count in that model is 53.

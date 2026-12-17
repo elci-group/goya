@@ -20,6 +20,13 @@ Not served, and `Target::parse` rejects them:
 - `macos` — persistence adapter and a clipboard sample. No scene compiler.
 - `webos`, `tvos` — scene tokens. No compiler.
 - Quitasol — proposed Fire TV work. Not a host.
+- `ps4` — not a `GY-RESOLVER/0.1` target id. The PS4 resolver is Pollo, below.
+
+## Pollo — Paella-derived PS4 resolver
+
+Pollo 0.1.0 is the resolver Paella derives for PlayStation 4. Its source is `crates/paella/pollo`. It is not a variant of `goya-resolver-host`, and `goya-resolve --target ps4` exits 2.
+
+Paella admits the scene through GSSH/4, or GSSH/4-live when GSSH/4 returns `GY-E1012`, then narrows it to `pollo-static/1`. Pollo interprets the resulting `POLLO-SCENE/1` bundle: `@cell` and `@button` boxes, fill, stroke, text, D-pad and left-stick focus, Cross activation, and Circle cancel. Activation writes a `POLLO-TRACE` line and changes no state. The PS4 port presents with OpenOrbis SDL2. Host tests compare those frames with the desktop scene runtime. `hardware_qualification` stays `NOT_RUN`. The `goya-resolver` contract string stays `GY-RESOLVER/0.1`.
 
 ## Behaviour
 
