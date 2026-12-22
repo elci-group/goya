@@ -155,12 +155,14 @@ impl RugidRenderer {
         grant: &CapabilityGrant,
     ) -> Result<String, IntegrationError> {
         let export = export_rugid(scene, width, height, grant)?;
+        let size = canvas_size(width, height)?;
         let workspace = TempWorkspace::create()?;
         fs::write(workspace.0.join("demo.rdf"), export.rdf).map_err(IntegrationError::Io)?;
         let output = Command::new(&self.cargo)
             .args(["run", "--quiet", "--no-default-features", "--manifest-path"])
             .arg(&self.manifest)
-            .args(["--bin", "rdf_render"])
+            // RUGID revisions without `--size` ignore it and draw at 800x600.
+            .args(["--bin", "rdf_render", "--", "--size", &size])
             .current_dir(&workspace.0)
             .output()
             .map_err(|error| {
@@ -189,6 +191,24 @@ impl RugidRenderer {
     }
 }
 
+/// `WxH` in whole pixels, as `rdf_render --size` takes it.
+fn canvas_size(width: f64, height: f64) -> Result<String, IntegrationError> {
+    let (width, height) = (width.round(), height.round());
+    let pixels = 1.0..=f64::from(u16::MAX);
+    if pixels.contains(&width) && pixels.contains(&height) {
+        Ok(format!("{width}x{height}"))
+    } else {
+        Err(IntegrationError::InvalidInput(
+            "a RUGID canvas is 1 to 65535 pixels on each side",
+        ))
+    }
+}
+
+/// Colours of the reference host (`goya-hello`'s `scene`). A cell's `fill` is
+/// its background and never the colour of its text, so the host supplies one.
+const HOST_FOREGROUND: &str = "#ebebf0";
+const HOST_BACKGROUND: &str = "#14141c";
+
 /// RUGID RDF export result. Button actions are reported as omitted because
 /// RUGID's RDF visual tree does not encode Goya runtime action identities.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -214,7 +234,7 @@ pub fn export_rugid(
     }
     let title = rdf_value(&scene.name)?;
     let mut rdf = format!(
-        "window:::title[{title}]::sdims[{},{}]\n",
+        "window:::title[{title}]::sdims[{},{}]::fill[{HOST_BACKGROUND}]\n",
         number(width),
         number(height)
     );
@@ -282,19 +302,22 @@ fn export_cell(
     if let Some(text) = &cell.text {
         let text = rdf_value(text)?;
         out.push_str(&format!("{indent}    text:::parent[{id}]::value[{text}]"));
-        if let Some(size) = cell.text_size {
-            let cell_height = parent_h * h;
-            let ratio = size / cell_height;
-            if !size.is_finite() || cell_height <= 0.0 || !ratio.is_finite() {
+        // RDF text sizes are fractions of the cell, like `text-size-p`, which
+        // wins over `text-size` as it does in `goya_lang::layout`.
+        let ratio = match (cell.text_size_p, cell.text_size) {
+            (Some(fraction), _) => Some(fraction.max(0.0)),
+            (None, Some(points)) => Some(points / (parent_h * h)),
+            (None, None) => None,
+        };
+        if let Some(ratio) = ratio {
+            if !ratio.is_finite() {
                 return Err(IntegrationError::InvalidInput(
                     "text size must be finite and its cell height positive",
                 ));
             }
             out.push_str(&format!("::size[{}]", number(ratio)));
         }
-        if let Some(color) = cell.fill {
-            out.push_str(&format!("::color[#{color:06x}]"));
-        }
+        out.push_str(&format!("::color[{HOST_FOREGROUND}]"));
         if let Some(anchor) = cell.anchor {
             let align = match anchor {
                 goya_lang::Anchor::Start => "left",
@@ -602,6 +625,54 @@ mod tests {
             .rdf
             .contains("widget:::id[go]::parent[root]::origin[0.1,0.2]::extent[0.3,0.4]"));
         assert_eq!(export.omitted_semantics, vec!["button action on go"]);
+    }
+
+    #[test]
+    fn exported_text_is_readable_on_its_fill() {
+        let scene = parse(
+            "@ontology demo { @cell root { extent: (100, 100); fill: #202020; \
+             @cell points { extent: (100, 40); fill: #4080c0; text: \"A\"; text-size: 10; } \
+             @cell share { extent: (100, 40); fill: #4080c0; text: \"B\"; text-size: 10; text-size-p: 0.5; } } }",
+        )
+        .unwrap();
+        let export = export_rugid(&scene, 100.0, 100.0, &grant(Capability::ExportScene)).unwrap();
+        assert!(export.rdf.contains("::fill[#4080c0]"));
+        assert!(!export.rdf.contains("::color[#4080c0]"), "{}", export.rdf);
+        assert!(export
+            .rdf
+            .contains("text:::parent[points]::value[A]::size[0.25]::color[#ebebf0]"));
+        assert!(export
+            .rdf
+            .contains("text:::parent[share]::value[B]::size[0.5]::color[#ebebf0]"));
+    }
+
+    #[test]
+    fn a_canvas_is_whole_pixels_within_rugids_range() {
+        assert_eq!(canvas_size(320.4, 199.5).unwrap(), "320x200");
+        for (width, height) in [(0.4, 100.0), (100.0, 70_000.0)] {
+            assert!(matches!(
+                canvas_size(width, height),
+                Err(IntegrationError::InvalidInput(_))
+            ));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_renderer_asks_for_the_requested_canvas() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let workspace = TempWorkspace::create().unwrap();
+        let cargo = workspace.0.join("cargo");
+        fs::write(&cargo, "#!/bin/sh\necho \"$@\" > rdf_output.svg\n").unwrap();
+        fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let scene = parse("@ontology demo { @cell root {} }").unwrap();
+        let arguments = RugidRenderer::new("Cargo.toml")
+            .with_cargo(cargo)
+            .render(&scene, 320.0, 200.0, &grant(Capability::ExportScene))
+            .unwrap();
+        assert!(arguments.contains("-- --size 320x200"), "{arguments}");
     }
 
     #[test]

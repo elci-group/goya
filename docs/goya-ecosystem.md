@@ -6,7 +6,7 @@ systems. Each operation requires a capability grant. Process adapters use
 
 | System | Adapter | Integration shape | Known limit |
 |---|---|---|---|
-| RUGID | `export_rugid`, `RugidRenderer` | Converts Goya scene geometry and visuals to RDF, then invokes the configured RUGID `rdf_render` binary through Cargo in a temporary directory | The RDF format has no Goya action identity; exports list omitted button actions. RUGID's binary is built on first use. |
+| RUGID | `export_rugid`, `RugidRenderer` | Converts Goya scene geometry and visuals to RDF, then invokes the configured RUGID `rdf_render` binary through Cargo in a temporary directory | The RDF format has no Goya action identity; exports list omitted button actions. Text takes the reference host's foreground colour, because `fill` is a background. RUGID's binary is built on first use; revisions without `--size` always draw at 800x600. |
 | 3form | `Form3Agent` | Sends one NDJSON request to a configured `3form-agent` executable | The companion's optional `agent` feature must be enabled when building that executable. |
 | Mesut | `MesutBridge` | Async typed host trait maps bounded `MesutTask` values (kind, label, payload, deadline) to the in-process Mesut `Work` API | This is a runtime-only seam: Mesut has no daemon or stable wire protocol, so an application embedding both runtimes must implement the bridge. A local consumer smoke test exercised this mapping against `MesuT` and `BlockingExecutor`. |
 | Theosis | `TheosisClient` | Invokes the installed Theosis CLI for `check` and `update` | Updates require the distinct `InstallUpdate` grant and still follow Theosis/Baby policy. |
